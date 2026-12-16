@@ -1,9 +1,14 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+var database = builder.AddPostgres("postgres").WithPgAdmin().WithVolume("postgres-volume").AddDatabase("db");
+
+
 var cache = builder.AddRedis("cache");
 
 var server = builder.AddDotnetProject("server", "../MyProject.Server/MyProject.Server.csproj")
     .WithReference(cache)
+    .WithReference(database)
+    .WaitFor(database)
     .WaitFor(cache)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
