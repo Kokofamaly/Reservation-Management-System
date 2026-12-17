@@ -37,6 +37,7 @@ public class Worker(ILogger<Worker> logger, IServiceScopeFactory scopeFactory) :
         
         foreach(var notification in notifications)
         {
+            // !!! if fails after logging, NotificatedAt still is NULL.
             logger.LogInformation(notification.Message);
             notification.NotificatedAt = DateTimeOffset.UtcNow;
         }

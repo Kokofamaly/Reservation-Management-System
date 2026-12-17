@@ -11,6 +11,8 @@ Project("{54A90642-561A-4BB1-A94E-469ADEE60C69}") = "frontend", "frontend\fronte
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MyProject.NotificationService", "MyProject.NotificationService\MyProject.NotificationService.csproj", "{2CC6EB5D-021B-48D8-8DB3-64A591AE1614}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BookingExpirationService", "BookingExpirationService\BookingExpirationService.csproj", "{4EE826C3-0311-4928-B5B3-36256D8EE238}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -65,6 +67,18 @@ Global
 		{2CC6EB5D-021B-48D8-8DB3-64A591AE1614}.Release|x64.Build.0 = Release|Any CPU
 		{2CC6EB5D-021B-48D8-8DB3-64A591AE1614}.Release|x86.ActiveCfg = Release|Any CPU
 		{2CC6EB5D-021B-48D8-8DB3-64A591AE1614}.Release|x86.Build.0 = Release|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Debug|x64.Build.0 = Debug|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Debug|x86.Build.0 = Debug|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Release|x64.ActiveCfg = Release|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Release|x64.Build.0 = Release|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Release|x86.ActiveCfg = Release|Any CPU
+		{4EE826C3-0311-4928-B5B3-36256D8EE238}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

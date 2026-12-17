@@ -8,11 +8,11 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
 {
     public async Task CreateBooking(Booking booking)
     {
-        if(booking.StartAt > booking.EndAt) return;
+        if(booking.StartAt >= booking.EndAt) return;
 
         var now = DateTimeOffset.UtcNow;
 
-        if(now > booking.StartAt) return;
+        if(now >= booking.StartAt) return;
 
         // concurrency control
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
@@ -30,7 +30,15 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
 
         if(!isAvailable) return;
         
+        var notification = new Notification
+        {
+            EventType = "Booking-Created",
+            Message = $"User {booking.UserId} created booking {booking.Id} for {booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
+            CreatedAt = now
+        };
+
         await dbContext.Bookings.AddAsync(booking);
+        await dbContext.Notifications.AddAsync(notification);
         await dbContext.SaveChangesAsync();
 
         await transaction.CommitAsync();
