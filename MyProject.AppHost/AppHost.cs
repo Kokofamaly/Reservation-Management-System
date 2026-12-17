@@ -13,6 +13,8 @@ var server = builder.AddDotnetProject("server", "../MyProject.Server/MyProject.S
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
 
+var notificationWorker = builder.AddDotnetProject("notification", "../MyProject.NotificationService/MyProject.NotificationService.csproj").WithReference(database).WaitFor(database);
+
 var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
     .WithReference(server)
     .WaitFor(server);
