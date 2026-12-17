@@ -33,7 +33,7 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         var notification = new Notification
         {
             EventType = "Booking-Created",
-            Message = $"User {booking.UserId} created booking {booking.Id} for {booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
+            Message = $"User {booking.UserId} created booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}. Confirm booking until ${booking.ConfirmationDeadline}",
             CreatedAt = now
         };
 
@@ -46,12 +46,48 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
 
     public async Task ConfirmBooking(Guid bookingId)
     {
-        await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
+
+        // await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
+
+        // IMPLEMENT CONCURRENCY CONTROL
+        var booking = await dbContext.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId &&  b.Status == BookingStatus.Pending);
+
+        if(booking == null) return;
+
+        var notification = new Notification
+        {
+            EventType = "Booking-Confirmed",
+            Message = $"User {booking.UserId} confirmed booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        booking.Status = BookingStatus.Confirmed;
+        await dbContext.Notifications.AddAsync(notification);
+
+        await dbContext.SaveChangesAsync();
+        
     }
 
     public async Task CancelBooking(Guid bookingId)
     {
-        await dbContext.Bookings.Where(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
+        // await dbContext.Bookings.Where(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
+
+        // IMPLEMENT CONCURRENCY CONTROL
+        var booking = await dbContext.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed));
+
+        if(booking == null) return;
+
+        var notification = new Notification
+        {
+            EventType = "Booking-Canceled",
+            Message = $"User {booking.UserId} canceled booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        booking.Status = BookingStatus.Canceled;
+        await dbContext.Notifications.AddAsync(notification);
+
+        await dbContext.SaveChangesAsync();
     }
 
     public async Task<Booking?> GetBooking(Guid bookingId, Guid userId) 

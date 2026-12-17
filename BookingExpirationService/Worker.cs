@@ -33,11 +33,17 @@ public class Worker(ILogger<Worker> logger, IServiceScopeFactory scopeFactory) :
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         var now = DateTimeOffset.UtcNow;
-        var bookings = await dbContext.Bookings.Where(b => now > b.ConfirmationDeadline).OrderBy(b => b.CreatedAt).Take(100).ToListAsync(cancellationToken);
+        var bookings = await dbContext.Bookings.Where(b => now > b.ConfirmationDeadline && b.Status == BookingStatus.Pending).OrderBy(b => b.CreatedAt).Take(100).ToListAsync(cancellationToken);
         
         foreach(var booking in bookings)
         {
             await dbContext.Bookings.ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Expired), cancellationToken);
+            await dbContext.Notifications.AddAsync(new Notification
+            {
+                EventType = "Booking-Expired",
+                Message = $"Booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt} expired.",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
         }
     }
 }
