@@ -31,17 +31,28 @@ public class Worker(ILogger<Worker> logger, IServiceScopeFactory scopeFactory) :
     {
         using var scope = scopeFactory.CreateScope();
 
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
-        var notifications = await dbContext.Notifications.Where(n => !n.NotificatedAt.HasValue).OrderBy(n => n.CreatedAt).Take(100).ToListAsync(cancellationToken);
-        
-        foreach(var notification in notifications)
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var notifications = await dbContext.Notifications
+            .FromSqlInterpolated($"SELECT * FROM \"Notifications\" WHERE \"NotificatedAt\" IS NULL ORDER BY \"CreatedAt\", \"Id\" LIMIT 100 FOR UPDATE SKIP LOCKED")
+            .ToListAsync(cancellationToken);
+
+        var now = DateTimeOffset.UtcNow;
+
+        foreach (var notification in notifications)
         {
-            // !!! if fails after logging, NotificatedAt still is NULL.
-            logger.LogInformation(notification.Message);
-            notification.NotificatedAt = DateTimeOffset.UtcNow;
+            logger.LogInformation(
+                "Notification {NotificationId}: {Message}",
+                notification.Id,
+                notification.Message);
+
+            notification.NotificatedAt = now;
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 }

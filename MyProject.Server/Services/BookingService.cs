@@ -1,34 +1,34 @@
 using Microsoft.EntityFrameworkCore;
 using Models;
+using Models.Enums;
 using MyProject.Data;
 
 namespace Services;
 
 public class BookingService(AppDbContext dbContext, RoomService roomService)
 {
-    public async Task CreateBooking(Booking booking)
+    public async Task<BookingServiceResponse> CreateBooking(Booking booking)
     {
-        if(booking.StartAt >= booking.EndAt) return;
+        if(booking.StartAt >= booking.EndAt) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.InvalidTimeframe};
 
         var now = DateTimeOffset.UtcNow;
 
-        if(now >= booking.StartAt) return;
+        if(now >= booking.StartAt) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.InvalidTimeframe};
 
         // concurrency control
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Rooms\" WHERE \"Id\" = {booking.RoomId} FOR UPDATE");
+
         var room = await dbContext.Rooms.FirstOrDefaultAsync(r => r.Id == booking.RoomId);
 
-        if(room == null) return;
-        if(!room.IsActive) return;
-
-        // concurrency control
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT \"Id\" FROM \"Rooms\" WHERE \"Id\" = {room.Id} FOR UPDATE");
-
+        if(room == null) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.RoomNotFound};
+        if(!room.IsActive) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.RoomIsInactive};
+        
         var isAvailable = await roomService.IsAvailable(room.Id, booking.StartAt, booking.EndAt);
 
-        if(!isAvailable) return;
+        if(!isAvailable) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.RoomUnavailable};
         
         var notification = new Notification
         {
@@ -39,21 +39,23 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
 
         await dbContext.Bookings.AddAsync(booking);
         await dbContext.Notifications.AddAsync(notification);
-        await dbContext.SaveChangesAsync();
 
+        await dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Created};
     }
 
-    public async Task ConfirmBooking(Guid bookingId)
+    public async Task<BookingServiceResponse> ConfirmBooking(Guid bookingId)
     {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
-        // await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
+        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending)
+        .ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
 
-        // IMPLEMENT CONCURRENCY CONTROL
-        var booking = await dbContext.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId &&  b.Status == BookingStatus.Pending);
+        if(updated == 0) return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
 
-        if(booking == null) return;
-
+        var booking = await dbContext.Bookings.FindAsync(bookingId);
         var notification = new Notification
         {
             EventType = "Booking-Confirmed",
@@ -61,21 +63,24 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        booking.Status = BookingStatus.Confirmed;
         await dbContext.Notifications.AddAsync(notification);
 
         await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Updated};
         
     }
 
-    public async Task CancelBooking(Guid bookingId)
+    public async Task<BookingServiceResponse> CancelBooking(Guid bookingId)
     {
-        // await dbContext.Bookings.Where(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
+        await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
-        // IMPLEMENT CONCURRENCY CONTROL
-        var booking = await dbContext.Bookings.FirstOrDefaultAsync(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed));
+        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
 
-        if(booking == null) return;
+        if(updated == 0) return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
+
+        var booking = await dbContext.Bookings.FindAsync(bookingId);
 
         var notification = new Notification
         {
@@ -84,10 +89,12 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
             CreatedAt = DateTimeOffset.UtcNow
         };
 
-        booking.Status = BookingStatus.Canceled;
         await dbContext.Notifications.AddAsync(notification);
 
         await dbContext.SaveChangesAsync();
+        await transaction.CommitAsync();
+
+        return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Updated};
     }
 
     public async Task<Booking?> GetBooking(Guid bookingId, Guid userId) 

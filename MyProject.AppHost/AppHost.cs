@@ -14,6 +14,7 @@ var server = builder.AddDotnetProject("server", "../MyProject.Server/MyProject.S
     .WithExternalHttpEndpoints();
 
 var notificationWorker = builder.AddDotnetProject("notification", "../MyProject.NotificationService/MyProject.NotificationService.csproj").WithReference(database).WaitFor(database);
+var bookingExpire = builder.AddDotnetProject("expiration", "../BookingExpirationService/BookingExpirationService.csproj").WithReference(database).WaitFor(database);
 
 var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
     .WithReference(server)

@@ -1,3 +1,5 @@
+using Models.Enums;
+
 namespace Models;
 
 public class Booking
@@ -13,9 +15,5 @@ public class Booking
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ConfirmationDeadline { get; set; }
 
-}
 
-public enum BookingStatus
-{
-    Pending, Confirmed, Canceled, Expired
 }

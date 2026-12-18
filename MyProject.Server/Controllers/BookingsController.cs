@@ -2,6 +2,8 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Models;
+using Models.Enums;
+using Models.Dto;
 using Services;
 
 namespace MyProject.Server.Controller
@@ -15,7 +17,16 @@ namespace MyProject.Server.Controller
         {
             if(!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             
-            var bookings = await bookingService.GetUserBookings(userId);
+            var bookings = (await bookingService.GetUserBookings(userId)).Select(b => new BookingResponseDto
+            {
+                Id = b.Id,
+                RoomId = b.RoomId,
+                Status = b.Status,
+                StartAt = b.StartAt,
+                EndAt = b.EndAt,
+                CreatedAt = b.CreatedAt,
+                ConfirmationDeadline = b.ConfirmationDeadline
+            });
 
             return Ok(bookings);
         }
@@ -26,7 +37,20 @@ namespace MyProject.Server.Controller
             if(!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
             var booking = await bookingService.GetBooking(bookingId, userId);
 
-            return Ok(booking);
+            if(booking == null) return NotFound();
+
+            var bookingDto = new BookingResponseDto
+            {
+                Id = booking.Id,
+                RoomId = booking.RoomId,
+                Status = booking.Status,
+                StartAt = booking.StartAt,
+                EndAt = booking.EndAt,
+                CreatedAt = booking.CreatedAt,
+                ConfirmationDeadline = booking.ConfirmationDeadline
+            };
+
+            return Ok(bookingDto);
         }
 
         [HttpPost("{roomId:int}")]
@@ -47,25 +71,71 @@ namespace MyProject.Server.Controller
                 ConfirmationDeadline = now.AddMinutes(5)
             };
 
-            await bookingService.CreateBooking(booking);
+            var result = await bookingService.CreateBooking(booking);
 
-            return Ok();
+            switch (result.Response)
+            {
+                case BookingServiceResponseEnum.Created:
+                    var dto = new BookingResponseDto
+                    {
+                        Id = result.Booking!.Id,
+                        RoomId = result.Booking.RoomId,
+                        Status = result.Booking.Status,
+                        StartAt = result.Booking.StartAt,
+                        EndAt = result.Booking.EndAt,
+                        CreatedAt = result.Booking.CreatedAt,
+                        ConfirmationDeadline = result.Booking.ConfirmationDeadline
+                    };
+                    return Ok(dto);
+
+                case BookingServiceResponseEnum.InvalidTimeframe:
+                    return BadRequest("Invalid timeframe");
+
+                case BookingServiceResponseEnum.RoomNotFound:
+                    return NotFound("Room Not Found.");
+
+                case BookingServiceResponseEnum.RoomIsInactive:
+                    return Conflict("Room is inactive");
+
+                case BookingServiceResponseEnum.RoomUnavailable:
+                    return Conflict("Room is unavailable.");
+
+                default: return StatusCode(500);
+            }
         }
 
         [HttpPatch("{bookingId:guid}/confirm")]
         public async Task<IActionResult> ConfirmBooking(Guid bookingId)
         {
-            await bookingService.ConfirmBooking(bookingId);
-            
-            return NoContent();
+            var result = await bookingService.ConfirmBooking(bookingId);
+
+            switch (result.Response)
+            {
+                case BookingServiceResponseEnum.Updated:
+                    return NoContent();
+                
+                case BookingServiceResponseEnum.FailedToUpdate:
+                    return BadRequest("Failed to Confirm");
+
+                default: return StatusCode(500);
+            }
         }
 
         [HttpPatch("{bookingId:guid}/cancel")]
         public async Task<IActionResult> CancelBooking(Guid bookingId)
         {
-            await bookingService.CancelBooking(bookingId);
+            var result = await bookingService.CancelBooking(bookingId);
 
-            return NoContent();
+            switch (result.Response)
+            {
+                case BookingServiceResponseEnum.Updated:
+                    return NoContent();
+                
+                case BookingServiceResponseEnum.FailedToUpdate:
+                    return BadRequest("Failed to Cancel.");
+
+                default: return StatusCode(500);
+            }
         }
     }
 }

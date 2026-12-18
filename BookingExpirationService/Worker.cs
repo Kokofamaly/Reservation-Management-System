@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Models;
+using Models.Enums;
 using MyProject.Data;
 
 namespace BookingExpirationService;
@@ -28,22 +29,57 @@ public class Worker(ILogger<Worker> logger, IServiceScopeFactory scopeFactory) :
 
     private async Task ProcessBooking(CancellationToken cancellationToken)
     {
-        using var scope = scopeFactory.CreateScope();
-        
-        var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var scope = scopeFactory.CreateAsyncScope();
+
+        var dbContext = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
 
         var now = DateTimeOffset.UtcNow;
-        var bookings = await dbContext.Bookings.Where(b => now > b.ConfirmationDeadline && b.Status == BookingStatus.Pending).OrderBy(b => b.CreatedAt).Take(100).ToListAsync(cancellationToken);
-        
-        foreach(var booking in bookings)
+
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+
+        var bookings = await dbContext.Bookings
+            .AsNoTracking()
+            .Where(b =>
+                b.Status == BookingStatus.Pending &&
+                b.ConfirmationDeadline <= now)
+            .OrderBy(b => b.CreatedAt)
+            .Take(100)
+            .Select(b => new
+            {
+                b.Id,
+                b.UserId,
+                b.RoomId,
+                b.StartAt,
+                b.EndAt
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var booking in bookings)
         {
-            await dbContext.Bookings.ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Expired), cancellationToken);
-            await dbContext.Notifications.AddAsync(new Notification
+            var updated = await dbContext.Bookings
+                .Where(b =>
+                    b.Id == booking.Id &&
+                    b.Status == BookingStatus.Pending &&
+                    now > b.ConfirmationDeadline)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(
+                        b => b.Status,
+                        BookingStatus.Expired),
+                    cancellationToken);
+
+            if (updated == 0)
+                continue;
+
+            dbContext.Notifications.Add(new Notification
             {
                 EventType = "Booking-Expired",
                 Message = $"Booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt} expired.",
-                CreatedAt = DateTimeOffset.UtcNow
+                CreatedAt = now
             });
         }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 }

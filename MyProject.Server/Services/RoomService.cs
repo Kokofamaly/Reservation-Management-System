@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Models;
+using Models.Enums;
 using MyProject.Data;
 
 namespace Services;
@@ -12,27 +13,30 @@ public class RoomService(AppDbContext dbContext)
     public async Task<Room?> GetRoom(int roomId) 
     => await dbContext.Rooms.FindAsync(roomId);
 
-    public async Task CreateRoom(Room room)
+    public async Task<RoomServiceResponse> CreateRoom(Room room)
     {
         await dbContext.Rooms.AddAsync(room);
+        await dbContext.SaveChangesAsync();
+        
+        return new RoomServiceResponse{ Room = room, Response = RoomServiceResponseEnum.Created};
     }
 
-    public async Task<Room?> UpdateRoom(int roomId, Room updatedRoom)
+    public async Task<RoomServiceResponse> UpdateRoom(int roomId, Room updatedRoom)
     {
         var room = await dbContext.Rooms.FindAsync(roomId);
 
-        if(room != null)
-        {
-            room.Bookings = updatedRoom.Bookings;
-            room.Capacity = updatedRoom.Capacity;
-            room.Name = updatedRoom.Name;
-            room.Location = updatedRoom.Location;
-            room.IsActive = updatedRoom.IsActive;
+        if(room == null) 
+            return new RoomServiceResponse{ Response = RoomServiceResponseEnum.RoomNotFound };
 
-            await dbContext.SaveChangesAsync();
-        }
+        // If there are gonna be MORE THAN ONE admin, then concurrency control must be implemented.
+        room.Bookings = updatedRoom.Bookings;
+        room.Capacity = updatedRoom.Capacity;
+        room.Name = updatedRoom.Name;
+        room.Location = updatedRoom.Location;
+        room.IsActive = updatedRoom.IsActive;
 
-        return room;
+        await dbContext.SaveChangesAsync();
+        return new RoomServiceResponse { Room = room, Response = RoomServiceResponseEnum.Updated };
     }
 
     public async Task<bool> IsAvailable(int roomId, DateTimeOffset startAt, DateTimeOffset endAt)
