@@ -9,4 +9,7 @@ public class Notification
     public DateTimeOffset? NotificatedAt { get; set; }
     public DateTimeOffset? ProcessingAt { get; set; }
     public int RetryCount { get; set; }
+    public int Attempts { get; set; }
+    public DateTimeOffset? NextAttemptAt { get; set; }
+    public string? LastError { get; set; }
 }

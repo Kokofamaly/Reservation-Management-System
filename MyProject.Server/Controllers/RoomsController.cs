@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Models;
@@ -57,6 +58,7 @@ namespace MyProject.Server.Controller
             return Ok(new { roomDto, bookingsForRoom });
         }
 
+        [Authorize(Policy = "AdminOnly")]
         [HttpPost]
         public async Task<IActionResult> CreateRoom(CreateRoomDto createRoomDto)
         {
@@ -81,6 +83,7 @@ namespace MyProject.Server.Controller
             }) : BadRequest();
         }
 
+        [Authorize(Policy = "AdminOnly")]
         [HttpPut("{roomId:int}")]
         public async Task<IActionResult> UpdateRoom(int roomId, UpdateRoomDto updateRoomDto)
         {
