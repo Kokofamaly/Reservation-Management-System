@@ -27,8 +27,6 @@ public class AuthService(AppDbContext dbContext, IPasswordHasher<User> hasher, I
         await dbContext.SaveChangesAsync();
 
         return GenerateToken(user);
-
-
     }
 
     public async Task<string?> LoginUser(LoginDto loginDto)

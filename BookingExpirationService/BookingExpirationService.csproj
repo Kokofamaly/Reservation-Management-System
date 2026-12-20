@@ -13,5 +13,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MyProject.Server\MyProject.Server.csproj" />
+    <ProjectReference Include="..\MyProject.ServiceDefaults\MyProject.ServiceDefaults.csproj" />
   </ItemGroup>
 </Project>
