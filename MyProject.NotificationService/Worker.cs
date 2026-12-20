@@ -1,7 +1,7 @@
 
 
 using Microsoft.EntityFrameworkCore;
-using MyProject.Data;
+using Data;
 
 namespace MyProject.NotificationService;
 

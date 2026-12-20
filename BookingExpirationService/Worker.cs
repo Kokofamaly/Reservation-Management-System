@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Models;
-using Models.Enums;
-using MyProject.Data;
+using Data.Models;
+using Data.Models.Enums;
+using Data;
 
 namespace BookingExpirationService;
 
@@ -77,9 +77,13 @@ public class Worker(ILogger<Worker> logger, IServiceScopeFactory scopeFactory) :
                 Message = $"Booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt} expired.",
                 CreatedAt = now
             });
+            logger.LogInformation("Booking-{bookingId}'s status set to expired.", booking.Id);
+            
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
+
+        logger.LogInformation("{bookings} expired", bookings.Count);
     }
 }

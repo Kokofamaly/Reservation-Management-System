@@ -1,4 +1,4 @@
-using MyProject.Data;
+using Data;
 using MyProject.NotificationService;
 
 var builder = Host.CreateApplicationBuilder(args);

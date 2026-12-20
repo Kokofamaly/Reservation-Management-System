@@ -1,4 +1,4 @@
-namespace Models.Enums;
+namespace Data.Models.Enums;
 
 public enum BookingStatus
 {

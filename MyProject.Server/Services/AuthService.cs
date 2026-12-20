@@ -4,13 +4,13 @@ using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Models;
-using Models.Dto;
-using MyProject.Data;
+using Data.Models;
+using Dto;
+using Data;
 
 namespace Services;
 
-public class AuthService(AppDbContext dbContext, IPasswordHasher<User> hasher, IConfiguration configuration)
+public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IPasswordHasher<User> hasher, IConfiguration configuration)
 {
     public async Task<string> RegisterUser(RegisterDto registerDto)
     {
@@ -26,6 +26,8 @@ public class AuthService(AppDbContext dbContext, IPasswordHasher<User> hasher, I
         await dbContext.Users.AddAsync(user);
         await dbContext.SaveChangesAsync();
 
+        logger.LogInformation("User-{id} created account.", user.Id);
+
         return GenerateToken(user);
     }
 
@@ -38,6 +40,8 @@ public class AuthService(AppDbContext dbContext, IPasswordHasher<User> hasher, I
         var result = hasher.VerifyHashedPassword(user, user.HashedPassword, loginDto.Password);
 
         if(result == PasswordVerificationResult.Failed) return null;
+
+        logger.LogInformation("User-{id} logged in.", user.Id);
 
         return GenerateToken(user);
 
@@ -70,6 +74,8 @@ public class AuthService(AppDbContext dbContext, IPasswordHasher<User> hasher, I
             signingCredentials: credentials
         );
 
+        logger.LogInformation("Token for user-{id} was generated.", user.Id);
+        
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

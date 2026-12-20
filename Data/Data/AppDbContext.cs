@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
-using Models;
+using Data.Models;
 
-namespace MyProject.Data;
+namespace Data;
 public class AppDbContext : DbContext {
 
     public DbSet<User> Users { get; set; }

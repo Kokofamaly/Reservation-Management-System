@@ -1,6 +1,6 @@
-using Models.Enums;
+using Data.Models.Enums;
 
-namespace Models.Dto;
+namespace Dto;
 
 public class BookingResponseDto
 {

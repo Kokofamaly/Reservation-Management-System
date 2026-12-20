@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Models;
-using Models.Dto;
-using Models.Enums;
-using MyProject.Data;
+using Data.Models;
+using Dto;
+using Data.Models.Enums;
+using Data;
 
 namespace Services;
 
-public class RoomService(AppDbContext dbContext)
+public class RoomService(ILogger<RoomService> logger,AppDbContext dbContext)
 {
     public async Task<IEnumerable<Room>> GetRooms() 
     => await dbContext.Rooms.ToListAsync();
@@ -26,6 +26,8 @@ public class RoomService(AppDbContext dbContext)
 
         await dbContext.Rooms.AddAsync(room);
         await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Room {id} was created.", room.Id);
         
         return new RoomServiceResponse{ Room = room, Response = RoomServiceResponseEnum.Created};
     }
@@ -44,6 +46,8 @@ public class RoomService(AppDbContext dbContext)
         room.IsActive = updatedRoomDto.IsActive;
 
         await dbContext.SaveChangesAsync();
+
+        logger.LogInformation("Room {id} was updated.", room.Id);
         return new RoomServiceResponse { Room = room, Response = RoomServiceResponseEnum.Updated };
     }
 

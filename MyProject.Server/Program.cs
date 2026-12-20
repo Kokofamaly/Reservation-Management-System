@@ -3,9 +3,10 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
-using MyProject.Data;
+using Data;
 using Microsoft.AspNetCore.Identity;
-using Models;
+using Data.Models;
+
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,7 @@ builder.AddRedisClientBuilder("cache")
 
 // Add services to the container.
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(opt =>
 {
@@ -25,7 +27,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         ValidIssuer = builder.Configuration["Jwt:Issuer"],
 
         ValidateAudience = true,
-        ValidAudience = builder.Configuration["Jwts:Audience"],
+        ValidAudience = builder.Configuration["Jwt:Audience"],
 
         ValidateLifetime = true,
         ClockSkew = TimeSpan.FromSeconds(30),
@@ -46,7 +48,6 @@ builder.Services.AddAuthorizationBuilder()
 builder.AddNpgsqlDbContext<AppDbContext>("db");
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "db");
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 
 builder.Services.AddOpenApi();
@@ -61,12 +62,12 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
 app.UseOutputCache();
 
-
+app.MapControllers();
 app.MapDefaultEndpoints();
 
 app.UseFileServer();

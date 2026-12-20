@@ -1,6 +1,6 @@
-using Models.Enums;
+using Data.Models.Enums;
 
-namespace Models;
+namespace Dto;
 
 public class CreateBookingDto
 {

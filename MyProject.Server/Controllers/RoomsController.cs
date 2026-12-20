@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Models;
-using Models.Dto;
-using Models.Enums;
+using Data.Models;
+using Dto;
+using Data.Models.Enums;
 using Services;
 
 namespace MyProject.Server.Controller
@@ -80,7 +80,7 @@ namespace MyProject.Server.Controller
         public async Task<IActionResult> UpdateRoom(int roomId, UpdateRoomDto updateRoomDto)
         {    
             if(roomId != updateRoomDto.Id) return BadRequest();
-            
+
             var result = await roomService.UpdateRoom(roomId, updateRoomDto);
 
             if(result.Response == RoomServiceResponseEnum.RoomNotFound) return NotFound();

@@ -1,9 +1,9 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Models;
-using Models.Enums;
-using Models.Dto;
+using Data;
+using Data.Models.Enums;
+using Dto;
 using Services;
 
 namespace MyProject.Server.Controller

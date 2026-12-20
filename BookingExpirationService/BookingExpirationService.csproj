@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk.Worker">
 
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UserSecretsId>dotnet-BookingExpirationService-3ffe35ea-c2ce-4fb4-ab53-8713268bc6c7</UserSecretsId>
@@ -14,5 +14,6 @@
   <ItemGroup>
     <ProjectReference Include="..\MyProject.Server\MyProject.Server.csproj" />
     <ProjectReference Include="..\MyProject.ServiceDefaults\MyProject.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Data\Data.csproj" />
   </ItemGroup>
 </Project>

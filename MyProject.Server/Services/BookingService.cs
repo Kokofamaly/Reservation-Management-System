@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
-using Models;
-using Models.Enums;
-using MyProject.Data;
+using Data.Models;
+using Data.Models.Enums;
+using Data;
+using Dto;
 
 namespace Services;
 
-public class BookingService(AppDbContext dbContext, RoomService roomService)
+public class BookingService(ILogger<BookingService> logger, AppDbContext dbContext, RoomService roomService)
 {
     public async Task<BookingServiceResponse> CreateBooking(CreateBookingDto bookingDto, Guid userId)
     {
@@ -30,8 +31,12 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         // concurrency control
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
+        logger.LogDebug("Booking transaction was begun. Id: {id}", transaction.TransactionId);
+
         await dbContext.Database.ExecuteSqlInterpolatedAsync(
             $"SELECT \"Id\" FROM \"Rooms\" WHERE \"Id\" = {booking.RoomId} FOR UPDATE");
+        
+        logger.LogDebug("Room {roomId} was locked for updates.", booking.RoomId);
 
         var room = await dbContext.Rooms.FirstOrDefaultAsync(r => r.Id == booking.RoomId);
 
@@ -50,10 +55,15 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         };
 
         await dbContext.Bookings.AddAsync(booking);
+        logger.LogInformation("Booking-{id} was added to database.", booking.Id);
+
         await dbContext.Notifications.AddAsync(notification);
+        logger.LogInformation("Notification-{id} was added to database.", notification.Id);
 
         await dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        logger.LogDebug("Transaction was commited. Id: {id}", transaction.TransactionId);
 
         return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Created};
     }
@@ -61,6 +71,8 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
     public async Task<BookingServiceResponse> ConfirmBooking(Guid bookingId, Guid userId)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
+    
+        logger.LogDebug("Booking transaction was begun. Id: {id}", transaction.TransactionId);
 
         var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending && b.UserId == userId)
         .ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
@@ -76,9 +88,12 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         };
 
         await dbContext.Notifications.AddAsync(notification);
+        logger.LogInformation("Notification-{id} was added to database.", notification.Id);
 
         await dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        logger.LogDebug("Transaction was commited. Id: {id}", transaction.TransactionId);
 
         return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Updated};
         
@@ -87,6 +102,8 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
     public async Task<BookingServiceResponse> CancelBooking(Guid bookingId, Guid userId)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
+
+        logger.LogDebug("Booking transaction was begun. Id: {id}", transaction.TransactionId);
 
         var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.UserId == userId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
 
@@ -102,9 +119,12 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         };
 
         await dbContext.Notifications.AddAsync(notification);
+        logger.LogInformation("Notification-{id} was added to database.", notification.Id);
 
         await dbContext.SaveChangesAsync();
         await transaction.CommitAsync();
+
+        logger.LogDebug("Transaction was commited. Id: {id}", transaction.TransactionId);
 
         return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Updated};
     }

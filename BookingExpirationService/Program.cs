@@ -1,5 +1,5 @@
 using BookingExpirationService;
-using MyProject.Data;
+using Data;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.AddServiceDefaults();

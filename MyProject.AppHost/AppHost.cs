@@ -1,6 +1,6 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var database = builder.AddPostgres("postgres").WithPgAdmin().WithVolume("postgres-volume").AddDatabase("db");
+var database = builder.AddPostgres("postgres").WithPgAdmin()/*.WithVolume("postgres-volume")*/.AddDatabase("db");
 
 
 var cache = builder.AddRedis("cache");

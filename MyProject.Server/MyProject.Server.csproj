@@ -22,5 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MyProject.ServiceDefaults\MyProject.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\Data\Data.csproj"/>
   </ItemGroup>
 </Project>
