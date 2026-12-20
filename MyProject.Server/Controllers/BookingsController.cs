@@ -54,24 +54,15 @@ namespace MyProject.Server.Controller
         }
 
         [HttpPost("{roomId:int}")]
-        public async Task<IActionResult> BookRoom(int roomId, DateTimeOffset startAt, DateTimeOffset endAt)
+        public async Task<IActionResult> BookRoom(int roomId, CreateBookingDto bookingDto)
         {
-            if(!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+            if(roomId != bookingDto.RoomId) 
+                return BadRequest();
 
-            var now = DateTimeOffset.UtcNow;
+            if(!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) 
+                return Unauthorized();
 
-            var booking = new Booking
-            {
-                RoomId = roomId,
-                UserId = userId,
-                Status = BookingStatus.Pending,
-                StartAt = startAt,
-                EndAt = endAt,
-                CreatedAt = now,
-                ConfirmationDeadline = now.AddMinutes(5)
-            };
-
-            var result = await bookingService.CreateBooking(booking);
+            var result = await bookingService.CreateBooking(bookingDto, userId);
 
             switch (result.Response)
             {
@@ -107,7 +98,10 @@ namespace MyProject.Server.Controller
         [HttpPatch("{bookingId:guid}/confirm")]
         public async Task<IActionResult> ConfirmBooking(Guid bookingId)
         {
-            var result = await bookingService.ConfirmBooking(bookingId);
+            if(!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) 
+                return Unauthorized();
+
+            var result = await bookingService.ConfirmBooking(bookingId, userId);
 
             switch (result.Response)
             {
@@ -124,7 +118,10 @@ namespace MyProject.Server.Controller
         [HttpPatch("{bookingId:guid}/cancel")]
         public async Task<IActionResult> CancelBooking(Guid bookingId)
         {
-            var result = await bookingService.CancelBooking(bookingId);
+            if(!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) 
+                return Unauthorized();
+
+            var result = await bookingService.CancelBooking(bookingId, userId);
 
             switch (result.Response)
             {

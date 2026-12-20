@@ -7,13 +7,25 @@ namespace Services;
 
 public class BookingService(AppDbContext dbContext, RoomService roomService)
 {
-    public async Task<BookingServiceResponse> CreateBooking(Booking booking)
+    public async Task<BookingServiceResponse> CreateBooking(CreateBookingDto bookingDto, Guid userId)
     {
-        if(booking.StartAt >= booking.EndAt) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.InvalidTimeframe};
-
         var now = DateTimeOffset.UtcNow;
 
-        if(now >= booking.StartAt) return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.InvalidTimeframe};
+        var booking = new Booking
+        {
+            RoomId = bookingDto.RoomId,
+            UserId = userId,
+            Status = BookingStatus.Pending,
+            StartAt = bookingDto.StartAt,
+            EndAt = bookingDto.EndAt,
+            CreatedAt = now,
+            ConfirmationDeadline = now.AddMinutes(5)
+        };
+        
+        if(booking.StartAt >= booking.EndAt) 
+            return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.InvalidTimeframe};
+        if(now >= booking.StartAt) 
+            return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.InvalidTimeframe};
 
         // concurrency control
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
@@ -46,11 +58,11 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         return new BookingServiceResponse{ Booking = booking, Response = BookingServiceResponseEnum.Created};
     }
 
-    public async Task<BookingServiceResponse> ConfirmBooking(Guid bookingId)
+    public async Task<BookingServiceResponse> ConfirmBooking(Guid bookingId, Guid userId)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
-        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending)
+        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending && b.UserId == userId)
         .ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
 
         if(updated == 0) return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
@@ -72,11 +84,11 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
         
     }
 
-    public async Task<BookingServiceResponse> CancelBooking(Guid bookingId)
+    public async Task<BookingServiceResponse> CancelBooking(Guid bookingId, Guid userId)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
 
-        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
+        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.UserId == userId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
 
         if(updated == 0) return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
 
@@ -101,4 +113,7 @@ public class BookingService(AppDbContext dbContext, RoomService roomService)
     => await dbContext.Bookings.FirstOrDefaultAsync(b => b.UserId == userId && b.Id == bookingId);
     public async Task<IEnumerable<Booking>> GetUserBookings(Guid userId) 
     => await dbContext.Bookings.AsNoTracking().Where(b => b.UserId == userId).ToListAsync();
+
+    public async Task<IEnumerable<Booking>> GetBookingsForRoom(int roomId)
+    => await dbContext.Bookings.AsNoTracking().Where(b => b.RoomId == roomId).ToListAsync();
 }

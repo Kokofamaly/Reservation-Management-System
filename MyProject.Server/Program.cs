@@ -44,6 +44,7 @@ builder.Services.AddAuthorizationBuilder()
 .AddPolicy("AdminOnly", policy => { policy.RequireRole("admin"); });
 
 builder.AddNpgsqlDbContext<AppDbContext>("db");
+builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "db");
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 

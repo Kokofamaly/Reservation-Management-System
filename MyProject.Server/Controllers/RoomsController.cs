@@ -36,7 +36,7 @@ namespace MyProject.Server.Controller
             
             if(room == null) return NotFound();
 
-            var bookingsForRoom = room.Bookings.Select(b => new BookingResponseDto
+            var bookingsForRoom = (await bookingService.GetBookingsForRoom(roomId)).Select(b => new BookingResponseDto
             {
                 Id = b.Id,
                 RoomId = b.RoomId,
@@ -62,15 +62,7 @@ namespace MyProject.Server.Controller
         [HttpPost]
         public async Task<IActionResult> CreateRoom(CreateRoomDto createRoomDto)
         {
-            var room = new Room
-            {
-                Name = createRoomDto.Name, 
-                Capacity = createRoomDto.Capacity, 
-                Location = createRoomDto.Location, 
-                IsActive = createRoomDto.IsActive
-            };
-
-            var result = await roomService.CreateRoom(room);
+            var result = await roomService.CreateRoom(createRoomDto);
 
             return result.Response == RoomServiceResponseEnum.Created 
             ? Ok(new RoomResponseDto
@@ -86,16 +78,10 @@ namespace MyProject.Server.Controller
         [Authorize(Policy = "AdminOnly")]
         [HttpPut("{roomId:int}")]
         public async Task<IActionResult> UpdateRoom(int roomId, UpdateRoomDto updateRoomDto)
-        {
-            var updatedRoom = new Room
-            {
-                Name = updateRoomDto.Name, 
-                Capacity = updateRoomDto.Capacity, 
-                Location = updateRoomDto.Location, 
-                IsActive = updateRoomDto.IsActive
-            };
+        {    
+            if(roomId != updateRoomDto.Id) return BadRequest();
             
-            var result = await roomService.UpdateRoom(roomId, updatedRoom);
+            var result = await roomService.UpdateRoom(roomId, updateRoomDto);
 
             if(result.Response == RoomServiceResponseEnum.RoomNotFound) return NotFound();
 
