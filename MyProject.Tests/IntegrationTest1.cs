@@ -1,85 +1,42 @@
-using Microsoft.EntityFrameworkCore;
-using Aspire.Hosting;
-using Aspire.Hosting.Testing;
-using Microsoft.Extensions.Logging;
+using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using Data;
 using Data.Models;
 using Data.Models.Enums;
 using Dto;
-using System.Net.Http.Json;
+using Grpc.Core;
 using Microsoft.AspNetCore.Identity;
-
+using Microsoft.EntityFrameworkCore;
 
 namespace MyProject.Tests.Tests;
 
-public class IntegrationTest1
+public class IntegrationTest1 : IClassFixture<AspireFixture>
 {
-    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(3);
+    private readonly AspireFixture _fixture;
+
+    public IntegrationTest1(AspireFixture fixture)
+    {
+        _fixture = fixture;
+    }
 
     [Fact]
-    public async Task GetWebResourceRootReturnsOkStatusCode()
+    public async Task CreateBooking_ReturnsPendingBooking()
     {
-        using var cts = new CancellationTokenSource(
-        TimeSpan.FromMinutes(8));
         // Arrange
-        var cancellationToken = cts.Token;
-        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MyProject_AppHost>(cancellationToken);
-        appHost.Services.AddLogging(logging =>
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
         {
-            logging.AddConsole();
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
 
-            logging.SetMinimumLevel(LogLevel.Debug);
-
-            logging.AddFilter("Aspire.", LogLevel.Debug);
-            logging.AddFilter(
-                appHost.Environment.ApplicationName,
-                LogLevel.Debug
-            );
-        });
-        appHost.Services.ConfigureHttpClientDefaults(clientBuilder =>
-        {
-            clientBuilder.AddStandardResilienceHandler();
-        });
-    
-        await using var app = await appHost.BuildAsync(cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
-        await app.StartAsync(cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
-
-        // Используем именно HTTP endpoint, а не HTTPS.
-        using var healthClient = app.CreateHttpClient("server", "http");
-
-        // Запрашиваем Health Check напрямую.
-        using var healthResponse = await healthClient.GetAsync(
-            "/health",
-            cancellationToken
-        );
-
-        var healthBody = await healthResponse.Content.ReadAsStringAsync(
-            cancellationToken
-        );
-
-        // Если проверка не прошла, увидим настоящий HTTP-код и ответ.
-        Assert.True(
-            healthResponse.IsSuccessStatusCode,
-            $"Health Check failed!\n" +
-            $"Status: {(int)healthResponse.StatusCode}\n" +
-            $"Body: {healthBody}"
-        );
-        
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("db", cancellationToken);
-        // await app.ResourceNotifications.WaitForResourceHealthyAsync("server", cancellationToken);
-    
-        var connectionString = await app.GetConnectionStringAsync("db") ?? throw new InvalidOperationException();
-
-        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
-
-        await using var db = new AppDbContext(options);
-
-        // await db.Database.MigrateAsync(cancellationToken);
-        await db.Database.EnsureCreatedAsync(cancellationToken);
-        
-        var hasher = new PasswordHasher<User>();
-
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
 
         var room = new Room
         {
@@ -89,88 +46,637 @@ public class IntegrationTest1
             IsActive = true
         };
 
-        var admin = new User
-        {
-            Name = "AdminUser",
-            Email = "admin@mail.com",
-            Role = "admin"
-        };
-
-        var user = new User
-        {
-            Name = "RegUser",
-            Email = "test@mail.com",
-            Role = "user"
-        };
-
-        admin.HashedPassword = hasher.HashPassword(admin, "Password123!");
-        user.HashedPassword = hasher.HashPassword(user, "Password123!");
-        
-        db.Users.AddRange(admin, user);
+        db.Users.Add(user);
         db.Rooms.Add(room);
+
         await db.SaveChangesAsync();
 
-        // Act
-        using var httpClient = app.CreateHttpClient("server");
-
+        // Login
         var loginDto = new LoginDto
         {
-            Email = "test@mail.com",
+            Email = user.Email,
             Password = "Password123!"
         };
 
-        using var loginResponse = await httpClient.PostAsync("/api/auth/login", JsonContent.Create(loginDto));
-        
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
-        var token = await loginResponse.Content.ReadFromJsonAsync<LoginResponseDto>();
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
         Assert.False(string.IsNullOrWhiteSpace(token.Token));
 
-        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
 
+        // Act
         var startAt = DateTimeOffset.UtcNow.AddHours(3);
         var endAt = startAt.AddHours(2);
 
-
-        var createBookingDto = new CreateBookingDto
+        var bookingDto = new CreateBookingDto
         {
             RoomId = room.Id,
             StartAt = startAt,
             EndAt = endAt
         };
 
-        using var postResponse = await httpClient.PostAsync($"/api/bookings/{room.Id}", JsonContent.Create(createBookingDto), cancellationToken);
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{room.Id}",
+            bookingDto);
 
-        var errorBody = await postResponse.Content.ReadAsStringAsync();
+        var responseBody = await response.Content.ReadAsStringAsync();
 
         Assert.True(
-            postResponse.StatusCode == HttpStatusCode.OK,
-            $"Booking failed!\n{errorBody}"
-        );
-        Assert.Equal(HttpStatusCode.OK, postResponse.StatusCode);
+            response.StatusCode == HttpStatusCode.OK,
+            $"Booking failed: {responseBody}");
 
-        var dto = await postResponse.Content
-            .ReadFromJsonAsync<BookingResponseDto>(
-                cancellationToken: cancellationToken);
+        var booking = await response.Content
+            .ReadFromJsonAsync<BookingResponseDto>();
 
-        Assert.NotNull(dto);
-
-        Assert.Equal(room.Id, dto.RoomId);
-        Assert.Equal(BookingStatus.Pending, dto.Status);
+        // Assert
+        Assert.NotNull(booking);
+        Assert.Equal(room.Id, booking.RoomId);
+        Assert.Equal(BookingStatus.Pending, booking.Status);
 
         var savedBooking = await db.Bookings
             .AsNoTracking()
-            .FirstOrDefaultAsync(
-                b => b.Id == dto.Id,
-                cancellationToken);
+            .FirstOrDefaultAsync(b => b.Id == booking.Id);
 
         Assert.NotNull(savedBooking);
-
         Assert.Equal(room.Id, savedBooking.RoomId);
         Assert.Equal(BookingStatus.Pending, savedBooking.Status);
         Assert.Equal(startAt, savedBooking.StartAt);
         Assert.Equal(endAt, savedBooking.EndAt);
     }
+
+    [Fact]
+    public async Task CreateAndConfirmBooking_ReturnsConfirmedBooking()
+    {
+
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddHours(3);
+        var endAt = startAt.AddHours(2);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = room.Id,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{room.Id}",
+            bookingDto);
+
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.StatusCode == HttpStatusCode.OK,
+            $"Booking failed: {responseBody}");
+
+        var booking = await response.Content
+            .ReadFromJsonAsync<BookingResponseDto>();
+        
+        var confirmResponse = await client.PatchAsync($"/api/bookings/{booking.Id}/confirm", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, confirmResponse.StatusCode);
+
+        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+
+        Assert.Equal(BookingStatus.Confirmed, bookingStatus);
+    }
+
+    [Fact]
+    public async Task CreateAndCancelBooking_ReturnCancelledBooking()
+    {
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddHours(3);
+        var endAt = startAt.AddHours(2);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = room.Id,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{room.Id}",
+            bookingDto);
+
+        var responseBody = await response.Content.ReadAsStringAsync();
+
+        Assert.True(
+            response.StatusCode == HttpStatusCode.OK,
+            $"Booking failed: {responseBody}");
+
+        var booking = await response.Content
+            .ReadFromJsonAsync<BookingResponseDto>();
+
+        var cancelResponse = await client.PatchAsync($"/api/bookings/{booking.Id}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, cancelResponse.StatusCode);
+
+        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+
+        Assert.Equal(BookingStatus.Canceled, bookingStatus);
+    }
+
+    [Fact]
+    public async Task PendingBooking_ExpiresAfterConfirmationTimeout()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task ConfirmExpiredBooking_DoesNotChangeStatus()
+    {
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        var createdAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(5);
+        var booking = new Booking
+        {
+            RoomId = room.Id,
+            Room = room,
+            UserId = user.Id,
+            User = user,
+            Status = BookingStatus.Expired,
+            StartAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(3),
+            EndAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(1),
+            CreatedAt = createdAt,
+            ConfirmationDeadline = createdAt.AddMinutes(5)
+        };
+
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        var response = await client.PostAsync(
+            $"/api/bookings/{booking.Id}",
+            null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+
+        Assert.Equal(BookingStatus.Expired, bookingStatus);
+    }
+
+    [Fact]
+    public async Task ConfirmCancelledBooking_NotChangingBookingStatus()
+    {
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        var createdAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(5);
+        var booking = new Booking
+        {
+            RoomId = room.Id,
+            Room = room,
+            UserId = user.Id,
+            User = user,
+            Status = BookingStatus.Canceled,
+            StartAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(3),
+            EndAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(1),
+            CreatedAt = createdAt,
+            ConfirmationDeadline = createdAt.AddMinutes(5)
+        };
+
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        var response = await client.PostAsync(
+            $"/api/bookings/{booking.Id}",
+            null);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+
+        Assert.Equal(BookingStatus.Canceled, bookingStatus);
+    }
+
+    [Fact]
+    public async Task CreateBooking_WhenTimeSlotOverlapsExistingBooking_ReturnsStatusCode409()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task CreateRoom_AsRegularUser_ReturnsStatusCode403()
+    {
+        // Given
+
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task AdminCreatesRoom_ReturnsCreatedRoom()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task CreateBooking_WithPastStartTime_ReturnsStatusCode400()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task CreateRoom_WithoutJwt_ReturnsStatusCode401()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task CreateBooking_ForNonexistentRoom_ReturnsStatusCode404()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task CreateBooking_ForInactiveRoom_ReturnsStatusCode400()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task Login_WithInvalidPassword_ReturnsUnauthorized()
+    {
+        // Given
+    
+        // When
+    
+        // Then
+    }
+
+    [Fact]
+    public async Task CreateBooking_ParallelRequests_OnlyOneBookingIsCreated()
+    {
+        // Arrange
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        const int requestCount = 10;
+        const string password = "Password123!";
+
+        var hasher = new PasswordHasher<User>();
+
+        var users = Enumerable.Range(0, requestCount)
+            .Select(i =>
+            {
+                var user = new User
+                {
+                    Name = $"TestUser{i}",
+                    Email = $"parallel-{Guid.NewGuid():N}@mail.com",
+                    Role = "user"
+                };
+
+                user.HashedPassword =
+                    hasher.HashPassword(user, password);
+
+                return user;
+            })
+            .ToList();
+
+        var room = new Room
+        {
+            Name = "Parallel Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.AddRange(users);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        // Получаем JWT для каждого пользователя
+        var tokens = new List<string>();
+
+        foreach (var user in users)
+        {
+            var loginResponse = await client.PostAsJsonAsync(
+                "/api/auth/login",
+                new LoginDto
+                {
+                    Email = user.Email,
+                    Password = password
+                });
+
+            Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+            var login = await loginResponse.Content
+                .ReadFromJsonAsync<LoginResponseDto>();
+
+            Assert.NotNull(login);
+            tokens.Add(login.Token);
+        }
+
+        var startAt = DateTimeOffset.UtcNow.AddHours(3);
+        var endAt = startAt.AddHours(2);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = room.Id,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        // Барьер: все запросы стартуют после его открытия
+        var startGate = new TaskCompletionSource<bool>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var tasks = tokens.Select(async token =>
+        {
+            await startGate.Task;
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                $"/api/bookings/{room.Id}")
+            {
+                Content = JsonContent.Create(bookingDto)
+            };
+
+            request.Headers.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            return await client.SendAsync(request);
+        }).ToArray();
+
+        // Act
+        startGate.SetResult(true);
+
+        var responses = await Task.WhenAll(tasks);
+
+        try
+        {
+            // Assert: один запрос успешный, остальные получили конфликт
+            var successCount = responses.Count(
+                r => r.StatusCode == HttpStatusCode.OK);
+
+            var conflictCount = responses.Count(
+                r => r.StatusCode == HttpStatusCode.Conflict);
+
+            Assert.True(
+                successCount == 1 && conflictCount == 9,
+                $"Expected 1 successful request and 9 conflicts. " +
+                $"Actual statuses: {string.Join(", ", responses.Select(r => r.StatusCode))}");
+
+            // Проверяем реальное количество записей в PostgreSQL
+            await using var verifyDb = _fixture.CreateDbContext();
+
+            var bookingCount = await verifyDb.Bookings
+                .AsNoTracking()
+                .CountAsync(b =>
+                    b.RoomId == room.Id &&
+                    b.StartAt == startAt &&
+                    b.EndAt == endAt);
+
+            Assert.Equal(1, bookingCount);
+        }
+        finally
+        {
+            foreach (var response in responses)
+                response.Dispose();
+        }
+    }
+
+    // [Fact]
+    // public async Task TestName()
+    // {
+    //     // Given
+    
+    //     // When
+    
+    //     // Then
+    // }
+    
 
     public class LoginResponseDto
     {
