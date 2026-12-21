@@ -287,11 +287,59 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
     [Fact]
     public async Task PendingBooking_ExpiresAfterConfirmationTimeout()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        var booking = new Booking
+        {
+            RoomId = room.Id,
+            Room = room,
+            UserId = user.Id,
+            User = user,
+            Status = BookingStatus.Pending,
+            StartAt = DateTimeOffset.UtcNow.AddDays(1),
+            EndAt = DateTimeOffset.UtcNow.AddDays(3),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ConfirmationDeadline = DateTimeOffset.UtcNow.AddMinutes(2)
+        };
+
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        await Task.Delay(TimeSpan.FromSeconds(180)); 
+
+        var bookingStatus = await db.Bookings
+            .AsNoTracking()
+            .Where(x => x.Id == booking.Id)
+            .Select(x => x.Status)
+            .SingleAsync();
+
+        Assert.Equal(BookingStatus.Expired, bookingStatus);
+        
     }
 
     [Fact]
