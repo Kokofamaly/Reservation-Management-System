@@ -17,10 +17,11 @@ public sealed class GlobalExceptionHandler(
             Status = StatusCodes.Status500InternalServerError,
             Title = "Internal Server Error",
             Detail = "An unexpected error occurred.",
-            Instance = context.Request.Path
+            Instance = context.Request.Path,
         };
 
         problem.Extensions["traceId"] = context.TraceIdentifier;
+        // problem.Extensions["debugException"] = exception.ToString();
 
         context.Response.StatusCode = problem.Status.Value;
 

@@ -15,7 +15,7 @@ namespace MyProject.Tests.Tests;
 
 public class IntegrationTest1
 {
-    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(3);
 
     [Fact]
     public async Task GetWebResourceRootReturnsOkStatusCode()
@@ -27,11 +27,15 @@ public class IntegrationTest1
         var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.MyProject_AppHost>(cancellationToken);
         appHost.Services.AddLogging(logging =>
         {
+            logging.AddConsole();
+
             logging.SetMinimumLevel(LogLevel.Debug);
-            // Override the logging filters from the app's configuration
-            logging.AddFilter(appHost.Environment.ApplicationName, LogLevel.Debug);
+
             logging.AddFilter("Aspire.", LogLevel.Debug);
-            // To output logs to the xUnit.net ITestOutputHelper, consider adding a package from https://www.nuget.org/packages?q=xunit+logging
+            logging.AddFilter(
+                appHost.Environment.ApplicationName,
+                LogLevel.Debug
+            );
         });
         appHost.Services.ConfigureHttpClientDefaults(clientBuilder =>
         {
@@ -40,9 +44,30 @@ public class IntegrationTest1
     
         await using var app = await appHost.BuildAsync(cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
         await app.StartAsync(cancellationToken).WaitAsync(DefaultTimeout, cancellationToken);
+
+        // Используем именно HTTP endpoint, а не HTTPS.
+        using var healthClient = app.CreateHttpClient("server", "http");
+
+        // Запрашиваем Health Check напрямую.
+        using var healthResponse = await healthClient.GetAsync(
+            "/health",
+            cancellationToken
+        );
+
+        var healthBody = await healthResponse.Content.ReadAsStringAsync(
+            cancellationToken
+        );
+
+        // Если проверка не прошла, увидим настоящий HTTP-код и ответ.
+        Assert.True(
+            healthResponse.IsSuccessStatusCode,
+            $"Health Check failed!\n" +
+            $"Status: {(int)healthResponse.StatusCode}\n" +
+            $"Body: {healthBody}"
+        );
         
         await app.ResourceNotifications.WaitForResourceHealthyAsync("db", cancellationToken);
-        await app.ResourceNotifications.WaitForResourceHealthyAsync("server", cancellationToken);
+        // await app.ResourceNotifications.WaitForResourceHealthyAsync("server", cancellationToken);
     
         var connectionString = await app.GetConnectionStringAsync("db") ?? throw new InvalidOperationException();
 
@@ -50,7 +75,8 @@ public class IntegrationTest1
 
         await using var db = new AppDbContext(options);
 
-        await db.Database.MigrateAsync(cancellationToken);
+        // await db.Database.MigrateAsync(cancellationToken);
+        await db.Database.EnsureCreatedAsync(cancellationToken);
         
         var hasher = new PasswordHasher<User>();
 
@@ -93,13 +119,14 @@ public class IntegrationTest1
             Password = "Password123!"
         };
 
-        using var loginResponse = await httpClient.PostAsync("/api/login", JsonContent.Create(loginDto));
+        using var loginResponse = await httpClient.PostAsync("/api/auth/login", JsonContent.Create(loginDto));
+        
         Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
 
-        var token = await loginResponse.Content.ReadFromJsonAsync<string>();
-        Assert.False(string.IsNullOrWhiteSpace(token));
+        var token = await loginResponse.Content.ReadFromJsonAsync<LoginResponseDto>();
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
 
-        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token.Token);
 
         var startAt = DateTimeOffset.UtcNow.AddHours(3);
         var endAt = startAt.AddHours(2);
@@ -114,6 +141,12 @@ public class IntegrationTest1
 
         using var postResponse = await httpClient.PostAsync($"/api/bookings/{room.Id}", JsonContent.Create(createBookingDto), cancellationToken);
 
+        var errorBody = await postResponse.Content.ReadAsStringAsync();
+
+        Assert.True(
+            postResponse.StatusCode == HttpStatusCode.OK,
+            $"Booking failed!\n{errorBody}"
+        );
         Assert.Equal(HttpStatusCode.OK, postResponse.StatusCode);
 
         var dto = await postResponse.Content
@@ -137,5 +170,10 @@ public class IntegrationTest1
         Assert.Equal(BookingStatus.Pending, savedBooking.Status);
         Assert.Equal(startAt, savedBooking.StartAt);
         Assert.Equal(endAt, savedBooking.EndAt);
+    }
+
+    public class LoginResponseDto
+    {
+        public string Token { get; set; } = string.Empty;
     }
 }

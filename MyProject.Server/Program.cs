@@ -6,6 +6,7 @@ using System.Text;
 using Data;
 using Microsoft.AspNetCore.Identity;
 using Data.Models;
+using Services;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,26 +16,41 @@ builder.AddServiceDefaults();
 builder.AddRedisClientBuilder("cache")
     .WithOutputCache();
 
+
 // Add services to the container.
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddControllers();
+
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<RoomService>();
+builder.Services.AddScoped<BookingService>();
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+    ?? throw new InvalidOperationException("Jwt:Issuer is missing");
+
+var jwtAudience = builder.Configuration["Jwt:Audience"]
+    ?? throw new InvalidOperationException("Jwt:Audience is missing");
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+    ?? throw new InvalidOperationException("Jwt:Key is missing");
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(opt =>
 {
     opt.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuer = true,
-        ValidIssuer = builder.Configuration["Jwt:Issuer"],
+        ValidIssuer = jwtIssuer,
 
         ValidateAudience = true,
-        ValidAudience = builder.Configuration["Jwt:Audience"],
+        ValidAudience = jwtAudience,
 
         ValidateLifetime = true,
         ClockSkew = TimeSpan.FromSeconds(30),
 
         ValidateIssuerSigningKey = true,
         IssuerSigningKey = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(builder.Configuration["Jwt:Key"]!)),
+            Encoding.UTF8.GetBytes(jwtKey)),
 
         NameClaimType = "sub",
         RoleClaimType = "role"    
@@ -45,7 +61,7 @@ builder.Services.AddAuthorizationBuilder()
 .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
 .AddPolicy("AdminOnly", policy => { policy.RequireRole("admin"); });
 
-builder.AddNpgsqlDbContext<AppDbContext>("db");
+builder.AddNpgsqlDbContext<AppDbContext>("db", settings => { settings.DisableRetry = true; });
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "db");
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 

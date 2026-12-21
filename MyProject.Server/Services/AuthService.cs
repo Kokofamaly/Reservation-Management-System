@@ -49,8 +49,17 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
 
     private string GenerateToken(User user)
     {
+        var jwtIssuer = configuration["Jwt:Issuer"]
+        ?? throw new InvalidOperationException("Jwt:Issuer is missing");
+
+        var jwtAudience = configuration["Jwt:Audience"]
+            ?? throw new InvalidOperationException("Jwt:Audience is missing");
+
+        var jwtKey = configuration["Jwt:Key"]
+            ?? throw new InvalidOperationException("Jwt:Key is missing");
+
         var key = new SymmetricSecurityKey(
-            Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!)
+            Encoding.UTF8.GetBytes(jwtKey!)
         );
 
         var credentials = new SigningCredentials(
@@ -67,15 +76,15 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
         };
 
         var token = new JwtSecurityToken(
-            issuer: configuration["Jwt:Issuer"],
-            audience: configuration["Jwt:Audience"],
+            issuer: jwtIssuer,
+            audience: jwtAudience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(1),
             signingCredentials: credentials
         );
 
         logger.LogInformation("Token for user-{id} was generated.", user.Id);
-        
+
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

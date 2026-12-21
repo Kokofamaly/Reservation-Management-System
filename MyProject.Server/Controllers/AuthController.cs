@@ -11,8 +11,8 @@ namespace MyProject.Server.Controller
     [ApiController]
     public class AuthController(AuthService authService) : ControllerBase
     {
-        [AllowAnonymous]
         [HttpPost("login")]
+        [AllowAnonymous]
         public async Task<IActionResult> Login(LoginDto loginDto)
         {
             var token = await authService.LoginUser(loginDto);
@@ -22,8 +22,9 @@ namespace MyProject.Server.Controller
             return Ok(new { token });
         }
 
-        [AllowAnonymous]
+
         [HttpPost("register")]
+        [AllowAnonymous]
         public async Task<IActionResult> Register(RegisterDto registerDto)
         {
             var token = await authService.RegisterUser(registerDto);
