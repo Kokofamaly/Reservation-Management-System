@@ -411,8 +411,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", token.Token);
 
-        var response = await client.PostAsync(
-            $"/api/bookings/{booking.Id}",
+        var response = await client.PatchAsync(
+            $"/api/bookings/{booking.Id}/confirm",
             null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -491,8 +491,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
         client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", token.Token);
 
-        var response = await client.PostAsync(
-            $"/api/bookings/{booking.Id}",
+        var response = await client.PatchAsync(
+            $"/api/bookings/{booking.Id}/confirm",
             null);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -505,81 +505,527 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
     [Fact]
     public async Task CreateBooking_WhenTimeSlotOverlapsExistingBooking_ReturnsStatusCode409()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        var user2 = new User
+        {
+            Name = "TestUser2",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        user2.HashedPassword = new PasswordHasher<User>().HashPassword(user2, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Users.Add(user2);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        var booking = new Booking
+        {
+            RoomId = room.Id,
+            Room = room,
+            UserId = user2.Id,
+            User = user2,
+            Status = BookingStatus.Pending,
+            StartAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(3),
+            EndAt = DateTimeOffset.UtcNow.AddDays(10),
+            CreatedAt = DateTimeOffset.UtcNow,
+            ConfirmationDeadline = DateTimeOffset.UtcNow.AddMinutes(5)
+        };
+
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddMinutes(30);
+        var endAt = startAt.AddDays(5);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = room.Id,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{room.Id}",
+            bookingDto);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     [Fact]
     public async Task CreateRoom_AsRegularUser_ReturnsStatusCode403()
     {
-        // Given
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
 
-        // When
-    
-        // Then
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddMinutes(30);
+        var endAt = startAt.AddDays(5);
+
+        var roomDto = new CreateRoomDto
+        {
+            Name = "MyRoom",
+            Capacity = 100,
+            Location = "Privet Drive, 88",
+            IsActive = true
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/rooms",
+            roomDto);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
     [Fact]
     public async Task AdminCreatesRoom_ReturnsCreatedRoom()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "admin"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddMinutes(30);
+        var endAt = startAt.AddDays(5);
+
+        var roomDto = new CreateRoomDto
+        {
+            Name = "MyRoom",
+            Capacity = 100,
+            Location = "Privet Drive, 88",
+            IsActive = true
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/rooms",
+            roomDto);
+        
+        
+        var createRoom = await db.Rooms.FirstOrDefaultAsync(r => r.Name == "MyRoom" && r.Location == "Privet Drive, 88");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.NotNull(createRoom);
     }
 
     [Fact]
     public async Task CreateBooking_WithPastStartTime_ReturnsStatusCode400()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow - TimeSpan.FromDays(10);
+        var endAt = startAt.AddHours(2);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = room.Id,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{room.Id}",
+            bookingDto);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
     public async Task CreateRoom_WithoutJwt_ReturnsStatusCode401()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "admin"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        db.Users.Add(user);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddMinutes(30);
+        var endAt = startAt.AddDays(5);
+
+        var roomDto = new CreateRoomDto
+        {
+            Name = "MyRoom",
+            Capacity = 100,
+            Location = "Privet Drive, 88",
+            IsActive = true
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/rooms",
+            roomDto);
+        
+        
+        var createRoom = await db.Rooms.FirstOrDefaultAsync(r => r.Name == "MyRoom" && r.Location == "Privet Drive, 88");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Null(createRoom);
     }
 
     [Fact]
     public async Task CreateBooking_ForNonexistentRoom_ReturnsStatusCode404()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        // Arrange
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        db.Users.Add(user);
+
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddHours(3);
+        var endAt = startAt.AddHours(2);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = 999,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{999}",
+            bookingDto);
+        
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Fact]
     public async Task CreateBooking_ForInactiveRoom_ReturnsStatusCode400()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        // Arrange
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = false
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = DateTimeOffset.UtcNow.AddHours(3);
+        var endAt = startAt.AddHours(2);
+
+        var roomId = room.Id;
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = roomId,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{roomId}",
+            bookingDto);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     [Fact]
     public async Task Login_WithInvalidPassword_ReturnsUnauthorized()
     {
-        // Given
-    
-        // When
-    
-        // Then
+        // Arrange
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        db.Users.Add(user);
+
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "blah-blah-blah"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, loginResponse.StatusCode);
+
     }
 
     [Fact]

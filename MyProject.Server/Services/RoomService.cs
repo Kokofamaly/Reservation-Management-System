@@ -54,11 +54,16 @@ public class RoomService(ILogger<RoomService> logger,AppDbContext dbContext)
     public async Task<bool> IsAvailable(int roomId, DateTimeOffset startAt, DateTimeOffset endAt)
     {
         var now = DateTimeOffset.UtcNow;
+
         return !await dbContext.Bookings.AnyAsync(b => 
             b.RoomId == roomId 
-            && ((now > b.ConfirmationDeadline) 
-                || (endAt > b.StartAt
-                && b.EndAt > startAt 
-                && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed))));
+            &&  (b.Status == BookingStatus.Confirmed
+                || (
+                    b.Status == BookingStatus.Pending
+                    && b.ConfirmationDeadline > now
+                )) 
+            && endAt > b.StartAt
+            && b.EndAt > startAt);
+
     }
 }

@@ -7,6 +7,7 @@ using Data;
 using Microsoft.AspNetCore.Identity;
 using Data.Models;
 using Services;
+using System.Security.Claims;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -52,8 +53,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey)),
 
-        NameClaimType = "sub",
-        RoleClaimType = "role"    
+        NameClaimType = ClaimTypes.NameIdentifier,
+        RoleClaimType = ClaimTypes.Role    
     };
 });
 
