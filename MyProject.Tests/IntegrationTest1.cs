@@ -194,7 +194,11 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, confirmResponse.StatusCode);
 
-        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+        var bookingStatus = await db.Bookings
+        .AsNoTracking()
+        .Where(x => x.Id == booking.Id)
+        .Select(x => x.Status)
+        .SingleAsync();
 
         Assert.Equal(BookingStatus.Confirmed, bookingStatus);
     }
@@ -279,7 +283,11 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         Assert.Equal(HttpStatusCode.NoContent, cancelResponse.StatusCode);
 
-        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+        var bookingStatus = await db.Bookings
+        .AsNoTracking()
+        .Where(x => x.Id == booking.Id)
+        .Select(x => x.Status)
+        .SingleAsync();
 
         Assert.Equal(BookingStatus.Canceled, bookingStatus);
     }
@@ -417,7 +425,11 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+        var bookingStatus = await db.Bookings
+        .AsNoTracking()
+        .Where(x => x.Id == booking.Id)
+        .Select(x => x.Status)
+        .SingleAsync();
 
         Assert.Equal(BookingStatus.Expired, bookingStatus);
     }
@@ -497,7 +509,11 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
 
-        var bookingStatus = (await db.Bookings.FindAsync(booking.Id))?.Status;
+        var bookingStatus = await db.Bookings
+        .AsNoTracking()
+        .Where(x => x.Id == booking.Id)
+        .Select(x => x.Status)
+        .SingleAsync();
 
         Assert.Equal(BookingStatus.Canceled, bookingStatus);
     }
@@ -1160,6 +1176,112 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
                 response.Dispose();
         }
     }
+
+    [Fact]
+    public async Task ExpiredBookingWithPendingStatus_DoesNotBlockRoomAvailability()
+    {
+        await using var db = _fixture.CreateDbContext();
+        using var client = _fixture.CreateClient();
+
+        var user = new User
+        {
+            Name = "TestUser",
+            Email = $"test-{Guid.NewGuid():N}@mail.com",
+            Role = "user"
+        };
+
+        user.HashedPassword =
+            new PasswordHasher<User>()
+                .HashPassword(user, "Password123!");
+
+        var room = new Room
+        {
+            Name = "Test Room",
+            Location = "Somewhere",
+            Capacity = 10,
+            IsActive = true
+        };
+
+        db.Users.Add(user);
+        db.Rooms.Add(room);
+
+        await db.SaveChangesAsync();
+
+        var now = DateTimeOffset.UtcNow;
+        var booking = new Booking
+        {
+            RoomId = room.Id,
+            Room = room,
+            UserId = user.Id,
+            User = user,
+            Status = BookingStatus.Pending,
+            StartAt = now.AddDays(2),
+            EndAt = now.AddDays(10),
+            CreatedAt = now,
+            ConfirmationDeadline = now - TimeSpan.FromDays(1)
+        };
+
+        db.Bookings.Add(booking);
+        await db.SaveChangesAsync();
+
+        // Login
+        var loginDto = new LoginDto
+        {
+            Email = user.Email,
+            Password = "Password123!"
+        };
+
+        var loginResponse = await client.PostAsJsonAsync(
+            "/api/auth/login",
+            loginDto);
+
+        Assert.Equal(HttpStatusCode.OK, loginResponse.StatusCode);
+
+        var token = await loginResponse.Content
+            .ReadFromJsonAsync<LoginResponseDto>();
+
+        Assert.NotNull(token);
+        Assert.False(string.IsNullOrWhiteSpace(token.Token));
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token.Token);
+
+        // Act
+        var startAt = now.AddDays(1);
+        var endAt = startAt.AddDays(10);
+
+        var bookingDto = new CreateBookingDto
+        {
+            RoomId = room.Id,
+            StartAt = startAt,
+            EndAt = endAt
+        };
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/bookings/{room.Id}",
+            bookingDto);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var newBookingDto = await response.Content.ReadFromJsonAsync<BookingResponseDto>();
+        var newBooking = await db.Bookings.AsNoTracking().FirstOrDefaultAsync(b => b.Id == newBookingDto.Id);
+
+        Assert.NotNull(newBooking);
+        Assert.Equal(booking.RoomId, newBooking.RoomId);
+        Assert.True(booking.StartAt >= newBooking.StartAt);
+        Assert.True(booking.EndAt <= newBooking.EndAt);
+        
+    }
+
+    // [Fact]
+    // public async Task TestName()
+    // {
+    //     // Given
+    
+    //     // When
+    
+    //     // Then
+    // }
 
     // [Fact]
     // public async Task TestName()
