@@ -10,7 +10,7 @@ namespace MyProject.Server.Controller
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class BookingsController(BookingService bookingService, RoomService roomService) : ControllerBase
+    public class BookingsController(BookingService bookingService) : ControllerBase
     {
 
         [HttpGet]

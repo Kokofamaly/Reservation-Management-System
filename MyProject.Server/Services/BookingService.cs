@@ -83,7 +83,7 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
         var notification = new Notification
         {
             EventType = "Booking-Confirmed",
-            Message = $"User {booking.UserId} confirmed booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
+            Message = $"User {booking!.UserId} confirmed booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
             CreatedAt = DateTimeOffset.UtcNow
         };
 
@@ -114,7 +114,7 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
         var notification = new Notification
         {
             EventType = "Booking-Canceled",
-            Message = $"User {booking.UserId} canceled booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
+            Message = $"User {booking!.UserId} canceled booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}.",
             CreatedAt = DateTimeOffset.UtcNow
         };
 

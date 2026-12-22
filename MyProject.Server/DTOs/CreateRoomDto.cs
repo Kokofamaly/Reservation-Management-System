@@ -1,9 +1,17 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace Dto;
 
 public class CreateRoomDto
 {
+    [Required]
+    [Length(3, 100)]
     public string Name { get; set; } = string.Empty;
+    [Required]
     public int Capacity { get; set; }
+    [Required]
+    [MinLength(3)]
     public string Location { get; set; } = string.Empty;
+    [Required]
     public bool IsActive { get; set; }
 }
