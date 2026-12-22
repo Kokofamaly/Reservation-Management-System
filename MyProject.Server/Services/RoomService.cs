@@ -6,13 +6,42 @@ using Data;
 
 namespace Services;
 
-public class RoomService(ILogger<RoomService> logger,AppDbContext dbContext)
+public class RoomService(ILogger<RoomService> logger, AppDbContext dbContext, RedisCacheService cache)
 {
-    public async Task<IEnumerable<Room>> GetRooms() 
-    => await dbContext.Rooms.ToListAsync();
+    private const string AllRoomsKey = "rooms:all:v1";
 
-    public async Task<Room?> GetRoom(int roomId) 
-    => await dbContext.Rooms.FindAsync(roomId);
+    private static string RoomKey(int id)
+        => $"rooms:{id}:v1";
+
+    private static readonly TimeSpan CacheTtl =
+        TimeSpan.FromMinutes(5);
+    public async Task<IEnumerable<Room>> GetRooms()
+    {
+        var cached = await cache.GetAsync<List<Room>>(AllRoomsKey);
+
+        if(cached != null) return cached;
+
+        var rooms = await dbContext.Rooms.AsNoTracking().ToListAsync();
+
+        await cache.SetAsync(AllRoomsKey, rooms, CacheTtl);
+
+        return rooms;
+    }
+
+    public async Task<Room?> GetRoom(int roomId){
+
+        string key = RoomKey(roomId);
+        var cached = await cache.GetAsync<Room>(key);
+        
+        if ( cached != null) return cached;
+
+        var room = await dbContext.Rooms.FindAsync(roomId);
+
+        if(room != null)
+            await cache.SetAsync(key, room, CacheTtl);
+
+        return room;
+    }
 
     public async Task<RoomServiceResponse> CreateRoom(CreateRoomDto createRoomDto)
     {
@@ -28,6 +57,8 @@ public class RoomService(ILogger<RoomService> logger,AppDbContext dbContext)
         await dbContext.SaveChangesAsync();
 
         logger.LogInformation("Room {id} was created.", room.Id);
+
+        await cache.RemoveAsync(AllRoomsKey);
         
         return new RoomServiceResponse{ Room = room, Response = RoomServiceResponseEnum.Created};
     }
@@ -39,6 +70,8 @@ public class RoomService(ILogger<RoomService> logger,AppDbContext dbContext)
         if(room == null) 
             return new RoomServiceResponse{ Response = RoomServiceResponseEnum.RoomNotFound };
 
+        string key = RoomKey(roomId);
+
         // If there are gonna be MORE THAN ONE admin, then concurrency control must be implemented.
         room.Capacity = updatedRoomDto.Capacity;
         room.Name = updatedRoomDto.Name;
@@ -48,6 +81,10 @@ public class RoomService(ILogger<RoomService> logger,AppDbContext dbContext)
         await dbContext.SaveChangesAsync();
 
         logger.LogInformation("Room {id} was updated.", room.Id);
+
+        // Invalidation of cache
+        await Task.WhenAll(cache.RemoveAsync(key), cache.RemoveAsync(AllRoomsKey));
+
         return new RoomServiceResponse { Room = room, Response = RoomServiceResponseEnum.Updated };
     }
 

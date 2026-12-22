@@ -14,6 +14,4 @@ public class Booking
     public DateTimeOffset EndAt { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset ConfirmationDeadline { get; set; }
-
-
 }

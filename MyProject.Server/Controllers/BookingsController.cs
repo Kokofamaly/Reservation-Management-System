@@ -12,6 +12,7 @@ namespace MyProject.Server.Controller
     [ApiController]
     public class BookingsController(BookingService bookingService, RoomService roomService) : ControllerBase
     {
+
         [HttpGet]
         public async Task<IActionResult> GetBookings()
         {
