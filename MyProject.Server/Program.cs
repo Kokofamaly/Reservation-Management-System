@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Identity;
 using Data.Models;
 using Services;
 using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -67,10 +68,34 @@ builder.AddNpgsqlDbContext<AppDbContext>("db", settings => { settings.DisableRet
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>(name: "db");
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 
-
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+    await db.Database.MigrateAsync();
+
+    if (!await db.Users.AnyAsync(u => u.Role == "admin"))
+    {
+        var user = new User
+        {
+            Name = "First Admin",
+            Email = "admin@mail.com",
+            Role = "admin"
+        };
+
+        user.HashedPassword = 
+            scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>()
+            .HashPassword(user, "Password123!");
+    
+        db.Users.Add(user);
+
+        await db.SaveChangesAsync();
+    }
+}
 
 // Configure the HTTP request pipeline.
 app.UseExceptionHandler();

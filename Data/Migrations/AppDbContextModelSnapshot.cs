@@ -55,6 +55,10 @@ namespace Data.Migrations
 
                     b.HasIndex("UserId");
 
+                    b.HasIndex("Id", "UserId");
+
+                    b.HasIndex("Id", "UserId", "Status");
+
                     b.ToTable("Bookings");
                 });
 
@@ -148,6 +152,9 @@ namespace Data.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
 
                     b.ToTable("Users");
                 });

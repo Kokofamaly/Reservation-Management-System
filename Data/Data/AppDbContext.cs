@@ -16,6 +16,10 @@ public class AppDbContext : DbContext {
     {
         base.OnModelCreating(modelBuilder);
 
+        modelBuilder.Entity<User>().HasIndex(u => u.Email).IsUnique();
 
+        modelBuilder.Entity<Booking>().HasIndex(b => new {b.Id, b.UserId, b.Status});
+        modelBuilder.Entity<Booking>().HasIndex(b => new {b.Id, b.UserId});
+        modelBuilder.Entity<Booking>().HasIndex(b => b.RoomId);
     }
 }
