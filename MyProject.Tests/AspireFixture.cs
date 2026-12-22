@@ -46,7 +46,7 @@ public class AspireFixture : IAsyncLifetime
 
         await using var db = CreateDbContext();
 
-        await db.Database.EnsureCreatedAsync(ct);
+        await db.Database.MigrateAsync(ct);
     }
 
     public HttpClient CreateClient()
