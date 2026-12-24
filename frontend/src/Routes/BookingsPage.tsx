@@ -1,8 +1,10 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useOptimistic } from 'react';
 import { apiFetch } from '../api/client';
 import type { BookingResponseDto } from '../types/booking';
+import type { BookingStatus } from '../types/enums';
 import { getBookingStatusLabel } from '../types/enums';
+import { formatDateTime } from '../lib/date';
 import { useToast } from '../components/Toast';
 import './BookingsPage.css';
 
@@ -11,12 +13,19 @@ function fetchBookings() {
 }
 
 export function BookingsPage() {
+  const queryClient = useQueryClient();
   const { data: bookings, isLoading, error } = useQuery({
     queryKey: ['bookings'],
     queryFn: fetchBookings,
   });
 
   const { addToast } = useToast();
+
+  const [optimisticBookings, updateOptimisticBooking] = useOptimistic(
+    bookings ?? [],
+    (current, update: { id: string; status: BookingStatus }) =>
+      current.map((b) => (b.id === update.id ? { ...b, status: update.status } : b))
+  );
 
   useEffect(() => {
     if (error) {
@@ -27,6 +36,12 @@ export function BookingsPage() {
   const confirmMutation = useMutation({
     mutationFn: (bookingId: string) =>
       apiFetch(`/bookings/${bookingId}/confirm`, { method: 'PATCH' }),
+    onMutate: (bookingId) => {
+      updateOptimisticBooking({ id: bookingId, status: 'Confirmed' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    },
     onError: (err) => {
       const message = err instanceof Error ? err.message : 'Failed to confirm booking';
       addToast(message);
@@ -36,6 +51,12 @@ export function BookingsPage() {
   const cancelMutation = useMutation({
     mutationFn: (bookingId: string) =>
       apiFetch(`/bookings/${bookingId}/cancel`, { method: 'PATCH' }),
+    onMutate: (bookingId) => {
+      updateOptimisticBooking({ id: bookingId, status: 'Canceled' });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['bookings'] });
+    },
     onError: (err) => {
       const message = err instanceof Error ? err.message : 'Failed to cancel booking';
       addToast(message);
@@ -48,13 +69,13 @@ export function BookingsPage() {
     <div className="bookings-page">
       <h1>Bookings</h1>
       <ul className="booking-list">
-        {bookings?.map((booking) => {
+        {optimisticBookings.map((booking) => {
           const statusLabel = getBookingStatusLabel(booking.status);
           const isPending = statusLabel === 'Pending';
           const isConfirmed = statusLabel === 'Confirmed';
           return (
             <li key={booking.id} className="booking-item">
-              Room {booking.roomId} - {statusLabel} ({booking.startAt} to {booking.endAt})
+              Room {booking.roomId} - {statusLabel} ({formatDateTime(booking.startAt)} to {formatDateTime(booking.endAt)})
               {isPending && (
                 <button
                   className="btn-sm btn-outline"

@@ -1,5 +1,5 @@
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState, useOptimistic } from 'react';
 import { useNavigate } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useToast } from '../components/Toast';
@@ -13,6 +13,7 @@ function fetchRooms() {
 }
 
 export function AdminPage() {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { addToast } = useToast();
 
@@ -31,13 +32,30 @@ export function AdminPage() {
     queryFn: fetchRooms,
   });
 
+  const [optimisticRooms, addOptimisticRoom] = useOptimistic(
+    rooms ?? [],
+    (current, update: RoomResponseDto) =>
+      update.id === -1 ? [...current, update] : current.map((r) => (r.id === update.id ? update : r))
+  );
+
   const createMutation = useMutation({
     mutationFn: (dto: CreateRoomDto) =>
       apiFetch<RoomResponseDto>('/rooms', {
         method: 'POST',
         body: JSON.stringify(dto),
       }),
+    onMutate: (dto) => {
+      const tempId = -1;
+      addOptimisticRoom({
+        id: tempId,
+        name: dto.name,
+        capacity: dto.capacity,
+        location: dto.location,
+        isActive: dto.isActive,
+      });
+    },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rooms'] });
       setCreateName('');
       setCreateCapacity('');
       setCreateLocation('');
@@ -55,7 +73,17 @@ export function AdminPage() {
         method: 'PUT',
         body: JSON.stringify(dto),
       }),
+    onMutate: (dto) => {
+      addOptimisticRoom({
+        id: dto.id,
+        name: dto.name,
+        capacity: dto.capacity,
+        location: dto.location,
+        isActive: dto.isActive,
+      });
+    },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['rooms'] });
       setEditRoomId(null);
       setEditName('');
       setEditCapacity('');
@@ -167,7 +195,7 @@ export function AdminPage() {
       <div className="admin-card">
         <h2>Rooms</h2>
         <ul className="admin-room-list">
-          {rooms?.map((room) => (
+          {optimisticRooms.map((room) => (
             <li key={room.id} className="admin-room-item">
               <div className="admin-room-info">
                 <strong>{room.name}</strong>
