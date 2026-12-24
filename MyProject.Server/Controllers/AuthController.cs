@@ -15,23 +15,40 @@ namespace MyProject.Server.Controller
         [AllowAnonymous]
         public async Task<IActionResult> Login(LoginDto loginDto)
         {
-            var token = await authService.LoginUser(loginDto);
+            var (token, user) = await authService.LoginUser(loginDto);
 
-            if(token == null) return Unauthorized();
+            if (token == null || user == null) return Unauthorized();
 
-            return Ok(new { token });
+            return Ok(new
+            {
+                token,
+                user = new UserResponseDto
+                {
+                    Email = user.Email,
+                    Name = user.Name,
+                    Role = user.Role
+                }
+            });
         }
-
 
         [HttpPost("register")]
         [AllowAnonymous]
         public async Task<IActionResult> Register(RegisterDto registerDto)
         {
-            var token = await authService.RegisterUser(registerDto);
+            var (token, user) = await authService.RegisterUser(registerDto);
 
-            if(token == null) return Unauthorized();
+            if (token == null || user == null) return Unauthorized();
 
-            return Ok(new { token });
+            return Ok(new
+            {
+                token,
+                user = new UserResponseDto
+                {
+                    Email = user.Email,
+                    Name = user.Name,
+                    Role = user.Role
+                }
+            });
         }
     }
 }

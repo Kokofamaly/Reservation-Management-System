@@ -12,8 +12,10 @@ namespace Services;
 
 public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IPasswordHasher<User> hasher, IConfiguration configuration)
 {
-    public async Task<string> RegisterUser(RegisterDto registerDto)
+    public async Task<(string? token, User? user)> RegisterUser(RegisterDto registerDto)
     {
+        logger.LogInformation("Enter RegisterUser method");
+
         var user = new User
         {
             Name = registerDto.Name,
@@ -21,30 +23,39 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
             Role = "user"
         };
 
+        logger.LogInformation("Object User created.");
         user.HashedPassword = hasher.HashPassword(user, registerDto.Password);
 
+        logger.LogInformation("Object user got HashedPassword");
+
         await dbContext.Users.AddAsync(user);
+
+        logger.LogInformation("AddAsync method of dbContext for user was called");
+
         await dbContext.SaveChangesAsync();
 
         logger.LogInformation("User-{id} created account.", user.Id);
 
-        return GenerateToken(user);
+        var token = GenerateToken(user);
+
+        return (token, user);
     }
 
-    public async Task<string?> LoginUser(LoginDto loginDto)
+    public async Task<(string? token, User? user)> LoginUser(LoginDto loginDto)
     {
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == loginDto.Email);
 
-        if(user == null) return null;
+        if (user == null) return (null, null);
 
         var result = hasher.VerifyHashedPassword(user, user.HashedPassword, loginDto.Password);
 
-        if(result == PasswordVerificationResult.Failed) return null;
+        if (result == PasswordVerificationResult.Failed) return (null, null);
 
         logger.LogInformation("User-{id} logged in.", user.Id);
 
-        return GenerateToken(user);
+        var token = GenerateToken(user);
 
+        return (token, user);
     }
 
     private string GenerateToken(User user)

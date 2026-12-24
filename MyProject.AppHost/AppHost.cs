@@ -16,6 +16,7 @@ var server = builder.AddDotnetProject(
     .WithEnvironment(
         "Jwt__Key",
         "local-test-only-secret-key-12345678901234567890")
+    .WithEnvironment("Cors__AllowedOrigins__0", "http://localhost:5000")
     .WaitFor(database)
     .WaitFor(cache)
     .WithHttpHealthCheck("/health", endpointName: "http")
@@ -26,7 +27,12 @@ var bookingExpire = builder.AddDotnetProject("expiration", "../BookingExpiration
 
 var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
     .WithReference(server)
-    .WaitFor(server).WithExplicitStart();
+    .WaitFor(server)
+    .WithEnvironment("VITE_API_URL", server.GetEndpoint("http"))
+    .WithEndpoint("http", endpoint =>
+    {
+        endpoint.Port = 5000;
+    });
 
 server.PublishWithContainerFiles(webfrontend, "wwwroot");
 

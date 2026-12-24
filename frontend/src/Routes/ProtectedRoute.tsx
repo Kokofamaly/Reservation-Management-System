@@ -1,6 +1,11 @@
-import { Outlet } from "react-router";
+import { Navigate, Outlet } from "react-router";
 
+export function ProtectedRoute() {
+  const token = localStorage.getItem("token");
 
-export function ProtectedRoute(){
-    return (<Outlet />);
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return <Outlet />;
 }

@@ -8,6 +8,7 @@ public class CreateRoomDto
     [Length(3, 100)]
     public string Name { get; set; } = string.Empty;
     [Required]
+    [Range(1, int.MaxValue)]
     public int Capacity { get; set; }
     [Required]
     [MinLength(3)]

@@ -8,10 +8,9 @@ public class RegisterDto
     [Length(3, 20)]
     public string Name { get; set; } = string.Empty;
     [Required]
-    [DataType(DataType.EmailAddress)]
+    [EmailAddress]
     public string Email { get; set; } = string.Empty;
     [Required]
-    [DataType(DataType.Password)]
     [MinLength(5)]
     public string Password { get; set; } = string.Empty;
 }

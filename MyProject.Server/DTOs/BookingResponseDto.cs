@@ -12,16 +12,12 @@ public class BookingResponseDto
     [Required]
     public BookingStatus Status { get; set; }
     [Required]
-    [DataType(DataType.DateTime)]
     public DateTimeOffset StartAt { get; set; }
     [Required]
-    [DataType(DataType.DateTime)]
     public DateTimeOffset EndAt { get; set; }
     [Required]
-    [DataType(DataType.DateTime)]
     public DateTimeOffset CreatedAt { get; set; }
     [Required]
-    [DataType(DataType.DateTime)]
     public DateTimeOffset ConfirmationDeadline { get; set; }
 
 }

@@ -9,6 +9,13 @@ export interface RegisterDto {
   password: string;
 }
 
+export interface UserDto {
+  email: string;
+  name: string;
+  role: string;
+}
+
 export interface AuthResponse {
   token: string;
+  user: UserDto;
 }
