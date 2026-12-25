@@ -29,7 +29,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -40,8 +40,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -122,7 +122,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -133,8 +133,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -211,7 +211,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -222,8 +222,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -300,7 +300,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -311,8 +311,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -358,7 +358,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -369,8 +369,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -442,7 +442,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -453,8 +453,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -526,14 +526,14 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
 
         var user2 = new User
         {
-            Name = "TestUser2",
+            Name = $"TestUser2-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -546,8 +546,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -622,7 +622,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -683,7 +683,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "admin"
         };
@@ -721,11 +721,13 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
         var startAt = DateTimeOffset.UtcNow.AddMinutes(30);
         var endAt = startAt.AddDays(5);
 
+        string roomName = "MyRoom";
+        string roomLocation = "Privet Drive, 88";
         var roomDto = new CreateRoomDto
         {
-            Name = "MyRoom",
+            Name = roomName,
             Capacity = 100,
-            Location = "Privet Drive, 88",
+            Location = roomLocation,
             IsActive = true
         };
 
@@ -734,7 +736,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
             roomDto);
         
         
-        var createRoom = await db.Rooms.FirstOrDefaultAsync(r => r.Name == "MyRoom" && r.Location == "Privet Drive, 88");
+        var createRoom = await db.Rooms.FirstOrDefaultAsync(r => r.Name == roomName && r.Location == roomLocation);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.NotNull(createRoom);
@@ -748,7 +750,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -759,8 +761,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -818,7 +820,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "admin"
         };
@@ -881,7 +883,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -943,7 +945,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -954,8 +956,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = false
         };
@@ -1016,7 +1018,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -1086,7 +1088,6 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         await db.SaveChangesAsync();
 
-        // Получаем JWT для каждого пользователя
         var tokens = new List<string>();
 
         foreach (var user in users)
@@ -1118,7 +1119,6 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
             EndAt = endAt
         };
 
-        // Барьер: все запросы стартуют после его открытия
         var startGate = new TaskCompletionSource<bool>(
             TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -1146,7 +1146,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         try
         {
-            // Assert: один запрос успешный, остальные получили конфликт
+
             var successCount = responses.Count(
                 r => r.StatusCode == HttpStatusCode.OK);
 
@@ -1158,7 +1158,6 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
                 $"Expected 1 successful request and 9 conflicts. " +
                 $"Actual statuses: {string.Join(", ", responses.Select(r => r.StatusCode))}");
 
-            // Проверяем реальное количество записей в PostgreSQL
             await using var verifyDb = _fixture.CreateDbContext();
 
             var bookingCount = await verifyDb.Bookings
@@ -1185,7 +1184,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var user = new User
         {
-            Name = "TestUser",
+            Name = $"TestUser-{Guid.NewGuid()}",
             Email = $"test-{Guid.NewGuid():N}@mail.com",
             Role = "user"
         };
@@ -1196,8 +1195,8 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
 
         var room = new Room
         {
-            Name = "Test Room",
-            Location = "Somewhere",
+            Name = $"Test Room-{Guid.NewGuid()}",
+            Location = $"Somewhere-{Guid.NewGuid()}",
             Capacity = 10,
             IsActive = true
         };
@@ -1272,28 +1271,7 @@ public class IntegrationTest1 : IClassFixture<AspireFixture>
         Assert.True(booking.EndAt <= newBooking.EndAt);
         
     }
-
-    // [Fact]
-    // public async Task TestName()
-    // {
-    //     // Given
     
-    //     // When
-    
-    //     // Then
-    // }
-
-    // [Fact]
-    // public async Task TestName()
-    // {
-    //     // Given
-    
-    //     // When
-    
-    //     // Then
-    // }
-    
-
     public class LoginResponseDto
     {
         public string Token { get; set; } = string.Empty;

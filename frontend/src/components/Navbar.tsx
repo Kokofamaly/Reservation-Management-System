@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { isAdmin } from '../lib/auth';
+import { isAdmin, clearAuth } from '../lib/auth';
 import './Navbar.css';
 
 export function Navbar() {
@@ -12,8 +12,7 @@ export function Navbar() {
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    clearAuth();
     navigate('/');
   };
 

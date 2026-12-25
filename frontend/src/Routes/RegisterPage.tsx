@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, Link } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useToast } from '../components/Toast';
 import { storeAuth } from '../lib/auth';
@@ -23,7 +23,7 @@ export function RegisterPage() {
     },
     onSuccess: (data) => {
       storeAuth(data.token, data.user);
-      navigate('/login');
+      navigate('/rooms');
     },
     onError: (err) => {
       const message = err instanceof Error ? err.message : 'Registration failed';
@@ -78,9 +78,9 @@ export function RegisterPage() {
             {registerMutation.isPending ? 'Creating...' : 'Create account'}
           </button>
         </form>
-        <a href="/login" className="back-link" onClick={(e) => { e.preventDefault(); navigate('/login'); }}>
+        <Link to="/login" className="back-link">
           Already have an account? Sign in
-        </a>
+        </Link>
       </div>
     </div>
   );

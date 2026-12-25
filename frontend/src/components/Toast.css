@@ -61,6 +61,7 @@
   opacity: 1;
 }
 
+/* Animation */
 @keyframes slideIn {
   from {
     transform: translateX(100%);

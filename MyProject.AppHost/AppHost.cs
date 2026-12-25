@@ -1,8 +1,12 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+var jwtKey = builder.AddParameter(
+    "jwt-key",
+    secret: true,
+    value: "DevelopmentOnly-SuperSecretKey-12345678901234567890"
+);
 
-var database = builder.AddPostgres("postgres").WithPgAdmin()/*.WithVolume("postgres-volume")*/.AddDatabase("db");
-
+var database = builder.AddPostgres("postgres").WithPgAdmin().WithVolume("postgres-volume").AddDatabase("db");
 
 var cache = builder.AddRedis("cache");
 
@@ -13,10 +17,9 @@ var server = builder.AddDotnetProject(
     .WithReference(database)
     .WithEnvironment("Jwt__Issuer", "MyProject.Tests")
     .WithEnvironment("Jwt__Audience", "MyProject.API")
-    .WithEnvironment(
-        "Jwt__Key",
-        "local-test-only-secret-key-12345678901234567890")
+    .WithEnvironment("Jwt__Key", jwtKey)
     .WithEnvironment("Cors__AllowedOrigins__0", "http://localhost:5000")
+    .WithEnvironment("Cors__AllowedOrigins__1", "http://webfrontend-myproject.dev.localhost:5000")
     .WaitFor(database)
     .WaitFor(cache)
     .WithHttpHealthCheck("/health", endpointName: "http")

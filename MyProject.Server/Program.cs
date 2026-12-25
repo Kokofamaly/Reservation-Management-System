@@ -97,11 +97,13 @@ var app = builder.Build();
 
 app.UseCors("Frontend");
 
+// seed data: only for development and testing
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
     await db.Database.MigrateAsync();
+    
 
     if (!await db.Users.AnyAsync(u => u.Role == "admin"))
     {
@@ -118,6 +120,69 @@ using (var scope = app.Services.CreateScope())
     
         db.Users.Add(user);
 
+        var rooms = new List<Room>()
+        {
+            new Room
+            {
+                Name = "Peter Parker's apartment",
+                Capacity = 24,
+                Location = "Ingram Street, 20",
+                IsActive = false
+            },
+            new Room
+            {
+                Name = "Sherlock's house",
+                Capacity = 99,
+                Location = "Baker Street, 221b",
+                IsActive = true
+            },
+            new Room
+            {
+                Name = "Dursley's house",
+                Capacity = 15,
+                Location = "Privet Drive, 4",
+                IsActive = true
+            }
+            
+        };
+
+
+        var bookings = new List<Booking>(){
+            new Booking
+            {
+                RoomId = 2,
+                UserId = user.Id,
+                StartAt = DateTimeOffset.UtcNow.AddDays(1),
+                EndAt = DateTimeOffset.UtcNow.AddDays(3),
+                Status = Data.Models.Enums.BookingStatus.Confirmed,
+                CreatedAt = DateTimeOffset.UtcNow,
+                ConfirmationDeadline = DateTimeOffset.UtcNow.AddMinutes(5)
+            },
+            new Booking
+            {
+                RoomId = 2,
+                UserId = user.Id,
+                StartAt = DateTimeOffset.UtcNow.AddDays(1),
+                EndAt = DateTimeOffset.UtcNow.AddDays(3),
+                Status = Data.Models.Enums.BookingStatus.Canceled,
+                CreatedAt = DateTimeOffset.UtcNow,
+                ConfirmationDeadline = DateTimeOffset.UtcNow.AddMinutes(5)
+            },
+            new Booking
+            {
+                RoomId = 2,
+                UserId = user.Id,
+                StartAt = DateTimeOffset.UtcNow.AddDays(1),
+                EndAt = DateTimeOffset.UtcNow.AddDays(3),
+                Status = Data.Models.Enums.BookingStatus.Expired,
+                CreatedAt = DateTimeOffset.UtcNow,
+                ConfirmationDeadline = DateTimeOffset.UtcNow.AddMinutes(5)
+            },
+            
+        };
+
+        db.AddRange(rooms);
+        db.AddRange(bookings);
         await db.SaveChangesAsync();
     }
 }

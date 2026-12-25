@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, Link } from 'react-router';
 import { apiFetch } from '../api/client';
 import { useToast } from '../components/Toast';
 import { storeAuth } from '../lib/auth';
@@ -23,7 +23,7 @@ export function LoginPage() {
     },
     onSuccess: (data) => {
       storeAuth(data.token, data.user);
-      navigate('/');
+      navigate('/rooms');
     },
     onError: (err) => {
       const message = err instanceof Error ? err.message : 'Login failed';
@@ -42,7 +42,7 @@ export function LoginPage() {
     <div className="login-page">
       <div className="login-card">
         <h2>Sign in</h2>
-        {error && <div className="error-text">{error}</div>}
+        {/* error && <div className="error-text">{error}</div> */}
         <form onSubmit={handleSubmit} className="login-form">
           <div className="form-group">
             <label className="form-label">Email</label>
@@ -70,9 +70,9 @@ export function LoginPage() {
             {loginMutation.isPending ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-        <a href="/" className="back-link" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-          Back to home
-        </a>
+        <Link to="/" className="back-link">
+            Back to home
+        </Link>
       </div>
     </div>
   );
