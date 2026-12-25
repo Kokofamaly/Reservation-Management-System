@@ -1,21 +1,23 @@
-namespace Models;
+using System.ComponentModel.DataAnnotations;
+using Data.Models.Enums;
 
-public class Booking
+namespace Dto;
+
+public class BookingResponseDto
 {
+    [Required]
     public Guid Id { get; set; }
+    [Required]
     public int RoomId { get; set; }
-    public Room Room { get; set; } = null!;
-    public Guid UserId { get; set; }
-    public User User { get; set; } = null!;
+    [Required]
     public BookingStatus Status { get; set; }
+    [Required]
     public DateTimeOffset StartAt { get; set; }
+    [Required]
     public DateTimeOffset EndAt { get; set; }
+    [Required]
     public DateTimeOffset CreatedAt { get; set; }
+    [Required]
     public DateTimeOffset ConfirmationDeadline { get; set; }
 
-}
-
-public enum BookingStatus
-{
-    Pending, Confirmed, Canceled, Expired
 }
