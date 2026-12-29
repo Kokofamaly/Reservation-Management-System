@@ -15,8 +15,10 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
     private const string _nullUserPasswordHash = 
     "AQAAAAIAAYagAAAAEDls1zJhT4SFLpabcSs3ezg8y3HVNBkTiWXW61rAkXRa82+kyFe86rhOoBSwbbX5/A==";
     public async Task<(string? token, User? user)> RegisterUser(RegisterDto registerDto)
-    {
+    {        
         logger.LogDebug("Enter RegisterUser method");
+
+        registerDto.Email = NormalizeEmail(registerDto.Email);
 
         var user = new User
         {
@@ -45,6 +47,8 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
 
     public async Task<(string? token, User? user)> LoginUser(LoginDto loginDto)
     {
+        loginDto.Email = NormalizeEmail(loginDto.Email);
+
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == loginDto.Email);
 
         var hashedPassword = user?.HashedPassword ?? _nullUserPasswordHash;
@@ -101,4 +105,7 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
 
         return new JwtSecurityTokenHandler().WriteToken(token);
     }
+
+    private static string NormalizeEmail(string email) =>
+    email.Trim().ToLowerInvariant();
 }
