@@ -12,9 +12,11 @@ namespace Services;
 
 public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IPasswordHasher<User> hasher, IConfiguration configuration)
 {
+    private const string _nullUserPasswordHash = 
+    "AQAAAAIAAYagAAAAEDls1zJhT4SFLpabcSs3ezg8y3HVNBkTiWXW61rAkXRa82+kyFe86rhOoBSwbbX5/A==";
     public async Task<(string? token, User? user)> RegisterUser(RegisterDto registerDto)
     {
-        logger.LogInformation("Enter RegisterUser method");
+        logger.LogDebug("Enter RegisterUser method");
 
         var user = new User
         {
@@ -23,14 +25,14 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
             Role = "user"
         };
 
-        logger.LogInformation("Object User created.");
+        logger.LogDebug("Object User created.");
         user.HashedPassword = hasher.HashPassword(user, registerDto.Password);
 
-        logger.LogInformation("Object user got HashedPassword");
+        logger.LogDebug("Object user got HashedPassword");
 
         await dbContext.Users.AddAsync(user);
 
-        logger.LogInformation("AddAsync method of dbContext for user was called");
+        logger.LogDebug("AddAsync method of dbContext for user was called");
 
         await dbContext.SaveChangesAsync();
 
@@ -45,11 +47,12 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
     {
         var user = await dbContext.Users.FirstOrDefaultAsync(u => u.Email == loginDto.Email);
 
-        if (user == null) return (null, null);
+        var hashedPassword = user?.HashedPassword ?? _nullUserPasswordHash;
+        var userToVerify = user ?? new User();
 
-        var result = hasher.VerifyHashedPassword(user, user.HashedPassword, loginDto.Password);
+        var result = hasher.VerifyHashedPassword(userToVerify, hashedPassword, loginDto.Password);
 
-        if (result == PasswordVerificationResult.Failed) return (null, null);
+        if (user == null || result == PasswordVerificationResult.Failed) return (null, null);
 
         logger.LogInformation("User-{id} logged in.", user.Id);
 
