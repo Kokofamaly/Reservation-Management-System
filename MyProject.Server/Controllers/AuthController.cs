@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Dto;
 using Services;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace MyProject.Server.Controller
 {
@@ -13,6 +14,7 @@ namespace MyProject.Server.Controller
     {
         [HttpPost("login")]
         [AllowAnonymous]
+        [EnableRateLimiting("LoginLimiterPolicy")]
         public async Task<IActionResult> Login(LoginDto loginDto)
         {
             var (token, user) = await authService.LoginUser(loginDto);
