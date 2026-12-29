@@ -17,7 +17,6 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
     public async Task<(string? token, User? user)> RegisterUser(RegisterDto registerDto)
     {        
         logger.LogDebug("Enter RegisterUser method");
-
         registerDto.Email = NormalizeEmail(registerDto.Email);
 
         var user = new User
@@ -29,15 +28,20 @@ public class AuthService(ILogger<AuthService> logger, AppDbContext dbContext, IP
 
         logger.LogDebug("Object User created.");
         user.HashedPassword = hasher.HashPassword(user, registerDto.Password);
-
         logger.LogDebug("Object user got HashedPassword");
-
+        
         await dbContext.Users.AddAsync(user);
-
         logger.LogDebug("AddAsync method of dbContext for user was called");
 
-        await dbContext.SaveChangesAsync();
-
+        try
+        {
+            await dbContext.SaveChangesAsync(); 
+        }
+        catch (DbUpdateException ex)
+        {
+            logger.LogWarning(ex, "Failed to register user. User already exists.");
+            return (null, null);
+        }
         logger.LogInformation("User-{id} created account.", user.Id);
 
         var token = GenerateToken(user);
