@@ -50,7 +50,7 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
         var notification = new Notification
         {
             EventType = "Booking-Created",
-            Message = $"User {booking.UserId} created booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}. Confirm booking until ${booking.ConfirmationDeadline}",
+            Message = $"User {booking.UserId} created booking {booking.Id} for room #{booking.RoomId} on {booking.StartAt}-{booking.EndAt}. Confirm booking until {booking.ConfirmationDeadline}",
             CreatedAt = now
         };
 
@@ -71,15 +71,45 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
     public async Task<BookingServiceResponse> ConfirmBooking(Guid bookingId, Guid userId)
     {
         await using var transaction = await dbContext.Database.BeginTransactionAsync();
-    
+
         logger.LogDebug("Booking transaction was begun. Id: {id}", transaction.TransactionId);
 
-        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.Status == BookingStatus.Pending && b.UserId == userId)
-        .ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Confirmed));
+        var roomId = await 
+        dbContext
+        .Bookings
+        .AsNoTracking()
+        .Where(b => 
+            b.Id == bookingId 
+            && b.UserId == userId)
+        .Select(b => 
+            (int?)b.RoomId)
+        .SingleOrDefaultAsync();
 
-        if(updated == 0) return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
+        if (!roomId.HasValue)
+            return new BookingServiceResponse{ Response = BookingServiceResponseEnum.FailedToUpdate };
+    
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Rooms\" WHERE \"Id\" = {roomId.Value} FOR UPDATE");
 
-        var booking = await dbContext.Bookings.FindAsync(bookingId);
+        var now = DateTimeOffset.UtcNow;
+
+        var updated = 
+        await dbContext
+        .Bookings
+        .Where(b => 
+            b.Id == bookingId 
+            && b.Status == BookingStatus.Pending 
+            && b.ConfirmationDeadline > now 
+            && b.UserId == userId)
+        .ExecuteUpdateAsync(setter => 
+            setter.SetProperty(b => 
+                b.Status, 
+                BookingStatus.Confirmed));
+
+        if(updated == 0) 
+        return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
+
+        var booking = await dbContext.Bookings.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bookingId);
         var notification = new Notification
         {
             EventType = "Booking-Confirmed",
@@ -105,11 +135,41 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
 
         logger.LogDebug("Booking transaction was begun. Id: {id}", transaction.TransactionId);
 
-        var updated = await dbContext.Bookings.Where(b => b.Id == bookingId && b.UserId == userId && (b.Status == BookingStatus.Pending || b.Status == BookingStatus.Confirmed)).ExecuteUpdateAsync(setter => setter.SetProperty(b => b.Status, BookingStatus.Canceled));
+        var roomId = await 
+        dbContext
+        .Bookings
+        .AsNoTracking()
+        .Where(b => 
+            b.Id == bookingId 
+            && b.UserId == userId)
+        .Select(b => 
+            (int?)b.RoomId)
+        .SingleOrDefaultAsync();
 
-        if(updated == 0) return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
+        if (!roomId.HasValue)
+            return new BookingServiceResponse{ Response = BookingServiceResponseEnum.FailedToUpdate };
+    
+        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Rooms\" WHERE \"Id\" = {roomId.Value} FOR UPDATE");
 
-        var booking = await dbContext.Bookings.FindAsync(bookingId);
+        var updated = 
+        await dbContext
+        .Bookings
+        .Where(b => 
+            b.Id == bookingId && b.UserId == userId 
+            && (
+                b.Status == BookingStatus.Pending 
+                || b.Status == BookingStatus.Confirmed
+                ))
+        .ExecuteUpdateAsync(setter => 
+            setter.SetProperty(b => 
+                b.Status, 
+                BookingStatus.Canceled));
+
+        if(updated == 0) 
+            return new BookingServiceResponse{Response = BookingServiceResponseEnum.FailedToUpdate};
+
+        var booking = await dbContext.Bookings.AsNoTracking().FirstOrDefaultAsync(b => b.Id == bookingId);
 
         var notification = new Notification
         {
