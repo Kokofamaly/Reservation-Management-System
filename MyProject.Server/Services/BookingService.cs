@@ -12,6 +12,18 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
     {
         var now = DateTimeOffset.UtcNow;
 
+        // checking if user does not have too many pending bookings
+
+        var tooManyPendingBookings = 
+        await dbContext
+        .Users
+        .AnyAsync(u => 
+            u.Id == userId 
+            && u.Bookings.Count(b => b.Status == BookingStatus.Pending && b.ConfirmationDeadline > now) > 5);
+
+        if (tooManyPendingBookings)
+            return new BookingServiceResponse { Response = BookingServiceResponseEnum.OverBookingLimit };
+
         var booking = new Booking
         {
             RoomId = bookingDto.RoomId,

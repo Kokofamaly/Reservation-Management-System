@@ -92,6 +92,9 @@ namespace MyProject.Server.Controller
                 case BookingServiceResponseEnum.RoomUnavailable:
                     return Conflict("Room is unavailable.");
 
+                case BookingServiceResponseEnum.OverBookingLimit:
+                    return Forbid("You have too many unconfirmed bookings.");
+
                 default: return StatusCode(500);
             }
         }

@@ -8,5 +8,6 @@ public enum BookingServiceResponseEnum
     InvalidTimeframe,
     RoomNotFound,
     RoomIsInactive,
-    RoomUnavailable
+    RoomUnavailable,
+    OverBookingLimit
 }
