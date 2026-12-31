@@ -135,23 +135,6 @@ public class BookingService(ILogger<BookingService> logger, AppDbContext dbConte
 
         logger.LogDebug("Booking transaction was begun. Id: {id}", transaction.TransactionId);
 
-        var roomId = await 
-        dbContext
-        .Bookings
-        .AsNoTracking()
-        .Where(b => 
-            b.Id == bookingId 
-            && b.UserId == userId)
-        .Select(b => 
-            (int?)b.RoomId)
-        .SingleOrDefaultAsync();
-
-        if (!roomId.HasValue)
-            return new BookingServiceResponse{ Response = BookingServiceResponseEnum.FailedToUpdate };
-    
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT \"Id\" FROM \"Rooms\" WHERE \"Id\" = {roomId.Value} FOR UPDATE");
-
         var updated = 
         await dbContext
         .Bookings
